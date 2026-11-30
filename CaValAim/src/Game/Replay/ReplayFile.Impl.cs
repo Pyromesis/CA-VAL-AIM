@@ -37,7 +37,7 @@ public static partial class ReplayFile
     {
         "gridshot", "flick", "spider", "tracking", "microshot", "popup", "strafebots", "peek", "operator", "spray_vandal",
         "spray_phantom", "spray_transfer", "longtaps", "switch", "counterstrafe", "peekduel", "jumppeek", "jigglepeek",
-        "peek_mix", "siteclear", "deathmatch",
+        "peek_mix", "siteclear", "angleclear", "deathmatch",
     };
     static readonly HashSet<string> None = new(StringComparer.OrdinalIgnoreCase)
     {

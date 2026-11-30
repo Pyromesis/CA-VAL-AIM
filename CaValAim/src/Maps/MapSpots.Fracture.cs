@@ -15,8 +15,8 @@ public static partial class MapSpots
     {
         Key = "fracture", Map = "Fracture", Name = "A Hall → A Site",
         Drill = "Push A Hall onto A Site: clear Site, Drop, A Link, Default, Back Site, Site Corner, Site Box",
-        // Visible A Hall floor, checked against the drawn art. The old attacker start stood on a hidden prototype slab.
-        StartFeet = V(4.25f, 2.45f, 20.25f), StartYaw = -9.0f, Choke = V(3.50f, 0.25f, 15.50f),
+        // Open A Hall floor, checked against the drawn art: not the crate top or the hidden prototype slab.
+        StartFeet = V(3.75f, 0.05f, 18.25f), StartYaw = -9.0f, Choke = V(3.50f, 0.25f, 15.50f),
         Palette = new MapPalette(C(120,116,108), C(197,181,153), C(186,91,55), C(171,126,80), C(170,170,162), C(170,198,216)),
         RealMapFolder = "maps/fracture",
         // Only used when the external real-map files are absent.
@@ -25,7 +25,7 @@ public static partial class MapSpots
         {
             E("Site", 4.50f, 0.00f, 0.00f, Stance.Crouch),
             E("Drop", -2.50f, 3.05f, -6.50f),
-            E("A Link", -21.50f, 1.05f, -1.00f),
+            E("A Link", -21.70f, 0.90f, -4.20f),
             E("Default", 8.50f, 0.45f, 8.50f, Stance.Crouch),
             E("Back Site", -9.00f, 0.25f, 7.50f),
             E("Site Corner", -6.25f, 3.05f, -8.75f),

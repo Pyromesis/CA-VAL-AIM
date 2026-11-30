@@ -286,6 +286,8 @@ public partial class MenuScreen : ScreenBase
             L("A 12-minute warmup before ranked", "Calentamiento de 12 minutos antes de competitiva"));
         ActionButton(L("ACADEMY", "ACADEMIA"), Main.I.ShowAcademy, false,
             L("Aim techniques step by step, a drill for each and credited video guides", "Técnicas de aim paso a paso, un ejercicio para cada una y guías en vídeo con sus autores"));
+        ActionButton(L("MECHANICS", "MECÁNICAS"), Main.I.ShowMechanics, false,
+            L("Counter-strafe, peeks, angle clearing, firing and reaction with measurable drills", "Counter-strafe, peeks, limpieza de ángulos, disparo y reacción con ejercicios medibles"));
         left.AddChild(actions);
 
         // One click back into the last drill played (same tier, map and settings), without the preview.

@@ -33,6 +33,8 @@ public sealed class AppSettings
     public int DmPlayers = 12;         // Deathmatch lobby size including you (4..12)
     public float DmMinutes = 9f;       // Deathmatch length in minutes (VALORANT: 9; first to 40 kills)
     public bool LiveCoach = true;      // the coach's cues during a run (Analysis/LiveCoach)
+    public bool AiCoachEnabled;        // optional NVIDIA Bolt post-run analysis (off by default)
+    public string? AiApiKeyProtected;  // DPAPI-protected key entered in Settings; never serialized in plaintext
     public bool UnscoredWarmup;
     public int GuideLine = 0;          // guide to the nearest target: 0 = off, 1 = aim line, 2 = aim line + route on map drills (GuideSession)
     public float Volume = 0.5f;

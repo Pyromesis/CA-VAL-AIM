@@ -24,7 +24,7 @@ public static class SpawnAudit
     static string F(float v) => float.IsFinite(v) ? v.ToString("0.###", CultureInfo.InvariantCulture) : "null";
     static string V(Vector3 v) => $"[{F(v.X)},{F(v.Y)},{F(v.Z)}]";
 
-    public static int Run(string file, string? only)
+    public static int Run(string file, string? only, IEnumerable<MapSpot>? spots = null)
     {
         var keys = only?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var sb = new StringBuilder();
@@ -34,7 +34,7 @@ public static class SpawnAudit
         bool candidates = Core.CmdLine.Has("--spawn-candidates");
         float candRadius = float.TryParse(Core.CmdLine.DevAfter("--spawn-candidates"), System.Globalization.NumberStyles.Float,
             System.Globalization.CultureInfo.InvariantCulture, out var cr) ? Math.Clamp(cr, 0.5f, 8f) : 3f;
-        foreach (var spot in MapSpots.All)
+        foreach (var spot in spots ?? MapSpots.All)
         {
             if (keys != null && !keys.Contains(spot.Key)) continue;
             var sw = System.Diagnostics.Stopwatch.StartNew();
@@ -101,6 +101,6 @@ public static class SpawnAudit
             GD.PrintErr($"[spawn-audit] could not write {file}: {e.Message}");
             return 1;
         }
-        return 0;
+        return problems == 0 ? 0 : 1;
     }
 }

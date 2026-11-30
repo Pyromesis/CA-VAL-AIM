@@ -1595,6 +1595,7 @@ public static class Loc
         ["Site Anchor"] = "Ancla de sitio",
         ["Sound Lock"] = "Bloqueo por sonido",
         ["Site Clear"] = "Despeje de sitio",
+        ["Angle Clear"] = "Limpieza de ángulos",
         ["Flash Dodge"] = "Esquivar flashes",
         ["Counter-Strafe"] = "Contra-strafe",
         ["Peek Duels"] = "Duelos de asomada",
@@ -1647,6 +1648,8 @@ public static class Loc
             "Escucha los pasos y preapunta donde aparecerá el enemigo.",
         ["Attack through a real choke on any of the six maps. Defenders hold real angles and duel you."] =
             "Ataca por un pasillo real en cualquiera de los seis mapas. Los defensores mantienen ángulos reales y te desafían.",
+        ["Clear a real site one angle at a time. Track how often two or more defenders can see you."] =
+            "Limpia un sitio real de un ángulo cada vez. Mide cuánto tiempo pueden verte dos o más defensores a la vez.",
         ["Hold a real angle. Hear the flash, turn it off-screen (60–90°+), swing back, win the duel. Shoot Gekko's Dizzy before she spits."] =
             "Mantén un ángulo real. Escucha el flash, gira fuera de pantalla (60-90°+), vuelve y gana el duelo. Dispara a la Dizzy de Gekko antes de que escupa.",
         ["Strafe A/D. A bot appears while you run: tap the opposite key to stop, then one-tap."] =

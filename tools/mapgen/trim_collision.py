@@ -19,6 +19,8 @@ This tool samples the *drawn* triangles into a 0.125 m occupancy set and then, f
 (default: <maps dir>/../collision-pretrim) the first time, and collision.json is rewritten.
 Run audit_collision.py afterwards: reachability must not get worse.
 """
+
+import hashlib
 import json
 import os
 import re
@@ -30,31 +32,23 @@ import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import gen_collision as gc  # noqa: E402
 
-FINE = 0.125          # occupancy resolution (m)
-SAMPLE = 0.09         # lattice spacing on the triangles (m), below FINE so no crossed cell is missed
-SLAB = 0.45           # boxes at most this tall are floor slabs
-PAD = 0.02            # a drawn surface this close to a box still counts as inside it
-
-SKIP_WORDS = ("decal", "graffiti", "floater", "papers", "stain", "sticker", "poster")
-# RealMap.IsBackdrop
-BACKDROP = re.compile(r"(vista|skybox|backdrop)", re.I)
-HIDDEN_LEVELS = {"canyon_apathnomid", "canyon_asidepath"}
+FINE = 0.125  # occupancy resolution (m)
+SAMPLE = 0.09  # lattice spacing on the triangles (m), below FINE so no crossed cell is missed
+SLAB = 0.45  # boxes at most this tall are floor slabs
+PAD = 0.02  # a drawn surface this close to a box still counts as inside it
 
 
 def drawn(name):
-    """GltfStrip.Classify: P.Collision and P.Skip primitives are removed from the mesh."""
-    n = (name or "").lower()
-    if "envcollision" in n:
-        return False
-    return not any(w in n for w in SKIP_WORDS)
+    """Solid drawn materials: foliage, collision hulls and texture-only decals do not support a body."""
+    return gc.collision_material(name)
 
 
 def level_drawn(level):
-    return not BACKDROP.search(level) and level.lower() not in HIDDEN_LEVELS
+    return gc.level_drawn(level)
 
 
-def drawn_triangles(js):
-    """(M,3,3) arrays in glTF world space, one per drawn primitive."""
+def drawn_triangles(js, with_names=False):
+    """(M,3,3) arrays in glTF world space, optionally paired with their material name."""
     nodes = js.get("nodes", [])
     mats = js.get("materials", [])
     parent = {}
@@ -71,7 +65,11 @@ def drawn_triangles(js):
             p = parent.get(p)
         for prim in js["meshes"][n["mesh"]].get("primitives", []):
             mi = prim.get("material")
-            if mi is not None and 0 <= mi < len(mats) and not drawn(mats[mi].get("name", "")):
+            if (
+                mi is not None
+                and 0 <= mi < len(mats)
+                and not drawn(mats[mi].get("name", ""))
+            ):
                 continue
             pos_i = prim.get("attributes", {}).get("POSITION")
             if pos_i is None or prim.get("mode", 4) != 4:
@@ -84,11 +82,21 @@ def drawn_triangles(js):
                 idx = np.arange(len(pos), dtype=np.int64)
             if len(idx) < 3:
                 continue
-            yield pos[idx[: len(idx) // 3 * 3].reshape(-1, 3)]
+            triangles = pos[idx[: len(idx) // 3 * 3].reshape(-1, 3)]
+            if with_names:
+                name = (
+                    mats[mi].get("name", "")
+                    if mi is not None and 0 <= mi < len(mats)
+                    else ""
+                )
+                yield triangles, name
+            else:
+                yield triangles
 
 
 class Occupancy:
     """Sparse set of FINE cells, stored as one 64-bit mask per 4x4x4 block."""
+
     K = 1 << 13
 
     def __init__(self, lo, hi):
@@ -124,23 +132,40 @@ class Occupancy:
         for _ in range(12):
             if len(t) == 0:
                 return
-            e = np.maximum.reduce([np.linalg.norm(t[:, 0] - t[:, 1], axis=1), np.linalg.norm(t[:, 1] - t[:, 2], axis=1),
-                                   np.linalg.norm(t[:, 2] - t[:, 0], axis=1)])
+            e = np.maximum.reduce(
+                [
+                    np.linalg.norm(t[:, 0] - t[:, 1], axis=1),
+                    np.linalg.norm(t[:, 1] - t[:, 2], axis=1),
+                    np.linalg.norm(t[:, 2] - t[:, 0], axis=1),
+                ]
+            )
             big = e > SAMPLE * 48
             if not big.any():
                 break
             b = t[big]
             a, bb, c = b[:, 0], b[:, 1], b[:, 2]
             ab, bc, ca = (a + bb) / 2, (bb + c) / 2, (c + a) / 2
-            parts = np.concatenate([np.stack([a, ab, ca], 1), np.stack([ab, bb, bc], 1), np.stack([ca, bc, c], 1), np.stack([ab, bc, ca], 1)])
+            parts = np.concatenate(
+                [
+                    np.stack([a, ab, ca], 1),
+                    np.stack([ab, bb, bc], 1),
+                    np.stack([ca, bc, c], 1),
+                    np.stack([ab, bc, ca], 1),
+                ]
+            )
             lo = parts.min(axis=1)
             hi = parts.max(axis=1)
             parts = parts[np.all((hi >= self.lo) & (lo <= self.hi), axis=1)]
             t = np.concatenate([t[~big], parts])
         if len(t) == 0:
             return
-        e = np.maximum.reduce([np.linalg.norm(t[:, 0] - t[:, 1], axis=1), np.linalg.norm(t[:, 1] - t[:, 2], axis=1),
-                               np.linalg.norm(t[:, 2] - t[:, 0], axis=1)])
+        e = np.maximum.reduce(
+            [
+                np.linalg.norm(t[:, 0] - t[:, 1], axis=1),
+                np.linalg.norm(t[:, 1] - t[:, 2], axis=1),
+                np.linalg.norm(t[:, 2] - t[:, 0], axis=1),
+            ]
+        )
         n = np.clip(np.ceil(e / SAMPLE).astype(np.int64), 1, 64)
         for k in np.unique(n):
             g = t[n == k]
@@ -150,7 +175,7 @@ class Occupancy:
             v = (j[keep] / k)[None, :, None]
             step = max(1, 2_000_000 // u.shape[1])
             for s in range(0, len(g), step):
-                h = g[s:s + step]
+                h = g[s : s + step]
                 p = h[:, 0:1] * (1 - u - v) + h[:, 1:2] * u + h[:, 2:3] * v
                 self.add_points(p.reshape(-1, 3))
 
@@ -167,7 +192,9 @@ class Occupancy:
         self.masks = np.bitwise_or.reduceat(np.left_shift(np.uint64(1), bit), start)
 
     _bits = np.arange(64, dtype=np.uint64)
-    _off = np.stack([np.arange(64) & 3, (np.arange(64) >> 2) & 3, (np.arange(64) >> 4) & 3], axis=1)
+    _off = np.stack(
+        [np.arange(64) & 3, (np.arange(64) >> 2) & 3, (np.arange(64) >> 4) & 3], axis=1
+    )
 
     def cells_in(self, b0, b1):
         """Fine cell indices (N,3) of the occupied cells overlapping the box [b0, b1] (already padded)."""
@@ -181,7 +208,7 @@ class Occupancy:
         # Slices of at most ~200k blocks so a 60 m floor does not allocate everything at once.
         per = max(1, 200_000 // max(1, len(ys) * len(zs)))
         for s in range(0, len(xs), per):
-            gx, gy, gz = np.meshgrid(xs[s:s + per], ys, zs, indexing="ij")
+            gx, gy, gz = np.meshgrid(xs[s : s + per], ys, zs, indexing="ij")
             key = ((gx * self.K + gy) * self.K + gz).ravel()
             pos = np.searchsorted(self.keys, key)
             pos[pos >= len(self.keys)] = 0
@@ -193,7 +220,9 @@ class Occupancy:
             on = ((m[:, None] >> self._bits[None, :]) & np.uint64(1)).astype(bool)
             bi, bj = np.nonzero(on)
             k = key[bi]
-            c = np.stack([k // (self.K * self.K), (k // self.K) % self.K, k % self.K], axis=1)
+            c = np.stack(
+                [k // (self.K * self.K), (k // self.K) % self.K, k % self.K], axis=1
+            )
             f = c * 4 + self._off[bj]
             f = f[np.all((f >= f0) & (f <= f1), axis=1)]
             if len(f):
@@ -232,7 +261,16 @@ def build_occupancy(folder, boxes, verbose=True):
 
 def trim(boxes, occ, floors=False):
     out = []
-    st = dict(walls=0, wall_removed=0, wall_shrunk=0, wall_degenerate=0, floors=0, floor_phantom=0, vol_before=0.0, vol_after=0.0)
+    st = dict(
+        walls=0,
+        wall_removed=0,
+        wall_shrunk=0,
+        wall_degenerate=0,
+        floors=0,
+        floor_phantom=0,
+        vol_before=0.0,
+        vol_after=0.0,
+    )
     for bx in boxes:
         x0, y0, z0, x1, y1, z1 = bx
         slab = (y1 - y0) <= SLAB
@@ -282,31 +320,57 @@ def main(argv):
     if "--backup" in argv:
         backup = argv[argv.index("--backup") + 1]
         args = [a for a in args if a != backup]
-    keys = args[1:] or sorted(d for d in os.listdir(root) if os.path.exists(os.path.join(root, d, "collision.json")))
+    keys = args[1:] or sorted(
+        d
+        for d in os.listdir(root)
+        if os.path.exists(os.path.join(root, d, "collision.json"))
+    )
     for key in keys:
         folder = os.path.join(root, key)
         path = os.path.join(folder, "collision.json")
         saved = os.path.join(backup, key, "collision.json")
-        # Always trim the untrimmed file, so a second run does not shrink twice from rounded extents.
-        src = saved if os.path.exists(saved) else path
-        doc = json.load(open(src))
+        # Reuse the untrimmed backup only when the current file is exactly the previous trim output.
+        # A regenerated collision has a different hash, so a stale backup can never replace it.
+        state = saved + ".sha256"
+        with open(path, "rb") as fh:
+            current_hash = hashlib.sha256(fh.read()).hexdigest()
+        previous_output = None
+        if os.path.exists(state):
+            with open(state, encoding="ascii") as fh:
+                previous_output = fh.read().strip()
+        use_saved = os.path.exists(saved) and previous_output == current_hash
+        src = saved if use_saved else path
+        with open(src, encoding="utf-8") as fh:
+            doc = json.load(fh)
         boxes = doc["boxes"]
-        print(f"{key}: {len(boxes)} boxes ({'backup' if src == saved else 'current'})")
+        print(f"{key}: {len(boxes)} boxes ({'backup' if use_saved else 'current'})")
         occ = build_occupancy(folder, boxes)
         out, st = trim(boxes, occ, floors)
-        pct = 100.0 * (1 - st["vol_after"] / st["vol_before"]) if st["vol_before"] else 0.0
-        print(f"    walls {st['walls']}: removed {st['wall_removed']} with nothing drawn, shrunk {st['wall_shrunk']}, "
-              f"degenerate kept {st['wall_degenerate']}, solid volume -{pct:.1f}%")
-        print(f"    floor slabs {st['floors']}: {st['floor_phantom']} with nothing drawn"
-              f" ({'removed' if floors else 'kept'})")
+        pct = (
+            100.0 * (1 - st["vol_after"] / st["vol_before"])
+            if st["vol_before"]
+            else 0.0
+        )
+        print(
+            f"    walls {st['walls']}: removed {st['wall_removed']} with nothing drawn, shrunk {st['wall_shrunk']}, "
+            f"degenerate kept {st['wall_degenerate']}, solid volume -{pct:.1f}%"
+        )
+        print(
+            f"    floor slabs {st['floors']}: {st['floor_phantom']} with nothing drawn"
+            f" ({'removed' if floors else 'kept'})"
+        )
         if report:
             continue
-        if not os.path.exists(saved):
+        if not use_saved:
             os.makedirs(os.path.dirname(saved), exist_ok=True)
             shutil.copy2(path, saved)
         doc["boxes"] = out
         with open(path, "w") as fh:
             json.dump(doc, fh, separators=(",", ":"))
+        with open(path, "rb") as fh:
+            output_hash = hashlib.sha256(fh.read()).hexdigest()
+        with open(state, "w", encoding="ascii") as fh:
+            fh.write(output_hash + "\n")
         print(f"    wrote {len(out)} boxes")
     return 0
 

@@ -108,6 +108,40 @@ static class GltfStrip
         return cache[name] = m;
     }
 
+    static readonly HashSet<string> StructuralMaterialWords = new(StringComparer.Ordinal)
+    {
+        "concrete", "metal", "rock", "wood", "stone", "asphalt", "trim", "panel", "dirt", "dirtblend",
+        "gravel", "ground", "terrain", "sand", "street", "floor", "brick", "plaster", "tile", "tiles",
+        "roof", "door", "wall", "cement",
+    };
+    static readonly HashSet<string> SolidPlantWords = new(StringComparer.Ordinal)
+    {
+        "bark", "trunk", "planter", "flowerpot", "pot", "mural", "screen", "sign", "signs", "signage",
+    };
+    static readonly HashSet<string> FoliageMaterialWords = new(StringComparer.Ordinal)
+    {
+        "tree", "trees", "foliage", "plant", "plants", "leaf", "leafs", "leaves", "vine", "vines", "ivy",
+        "grass", "moss", "bush", "flower", "flowers", "petal", "petals", "cabbage", "hedge", "fern",
+        "palm", "crop", "crops",
+    };
+
+    static HashSet<string> MaterialWords(string name)
+    {
+        // Whole words plus CamelCase boundaries: DoubleAFrame must not match "leaf", nor Street "tree".
+        string spaced = System.Text.RegularExpressions.Regex.Replace(name ?? "", "(?<=[A-Z])(?=[A-Z][a-z])", " ");
+        spaced = System.Text.RegularExpressions.Regex.Replace(spaced, "(?<=[a-z0-9])(?=[A-Z])", " ");
+        return System.Text.RegularExpressions.Regex.Matches(spaced, "[A-Za-z]+")
+            .Select(m => m.Value.ToLowerInvariant()).ToHashSet(StringComparer.Ordinal);
+    }
+
+    internal static bool IsFoliageMaterial(string name)
+    {
+        var words = MaterialWords(name);
+        if (words.Overlaps(SolidPlantWords)) return false;
+        if (words.Overlaps(StructuralMaterialWords) && words.Overlaps(new[] { "moss", "grass", "overgrowth" })) return false;
+        return words.Overlaps(FoliageMaterialWords);
+    }
+
     static P Classify(string name, string alphaMode)
     {
         string n = name.ToLowerInvariant();
@@ -119,11 +153,8 @@ static class GltfStrip
         if (n.Contains("glass") || n.Contains("water") || (n.Contains("window") && alpha)) return P.Glass;
         if (n.Contains("chainlink") || n.Contains("chain_link") || n.Contains("fence") || n.Contains("lattice") ||
             n.Contains("grate") || n.Contains("grill")) return P.Fence;
-        if (n.Contains("foliage") || n.Contains("plant") || n.Contains("leaf") || n.Contains("leaves") ||
-            n.Contains("vine") || n.Contains("ivy") || n.Contains("grass") || n.Contains("moss") ||
-            n.Contains("tree") || n.Contains("bush") || n.Contains("flower") || n.Contains("petal") ||
-            n.Contains("cabbage") || n.Contains("hedge") || n.Contains("fern") || n.Contains("palm") ||
-            n.Contains("crop")) return P.Foliage;
+        if (n.Contains("bark") || n.Contains("trunk")) return P.Wood;
+        if (IsFoliageMaterial(name)) return P.Foliage;
         // "Light" alone is usually a colour name (MatteGreyLight), so only real emitters count.
         if (n.Contains("emissive") || n.Contains("neon") || n.Contains("lamp") || n.Contains("bulb") ||
             n.Contains("lantern") || n.Contains("glow")) return P.Light;

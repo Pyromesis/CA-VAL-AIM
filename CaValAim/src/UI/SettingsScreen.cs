@@ -1,5 +1,6 @@
 using System.Globalization;
 using Godot;
+using CaValAim.Analysis;
 using CaValAim.Audio;
 using CaValAim.Core;
 using CaValAim.Game;
@@ -521,6 +522,44 @@ public partial class SettingsScreen : ScreenBase
         v.AddChild(Segmented(L("Consejos durante el ejercicio", "Tips during practice"), new[] { "OFF", "ON" },
             () => St.LiveCoach ? 1 : 0, i => St.LiveCoach = i == 1,
             note: () => L("El resumen y el consejo final aparecen al terminar una ronda evaluada.", "Scored rounds always end with a summary and a tip.")));
+        string keyError = "";
+        v.AddChild(Segmented("AI ANALYSIS", new[] { "OFF", "ON" },
+            () => St.AiCoachEnabled ? 1 : 0, i => St.AiCoachEnabled = i == 1,
+            note: () => keyError.Length > 0 ? keyError : St.AiCoachEnabled && NimCoach.Available
+                ? !string.IsNullOrWhiteSpace(St.AiApiKeyProtected)
+                    ? L("Clave cifrada guardada · análisis activado", "Encrypted key stored · analysis enabled")
+                    : L("Clave del entorno · análisis activado", "Environment key · analysis enabled")
+                : L("Cifrado por usuario · requiere una clave con permiso de producción", "Encrypted per-user storage · requires a production-enabled key")));
+        var keyRow = HBox(8 * k);
+        keyRow.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        var keyEdit = new LineEdit
+        {
+            PlaceholderText = "nvapi-...", Secret = true, MaxLength = 256,
+            SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 36 * k),
+            TooltipText = L("Pega tu clave de NVIDIA y pulsa Intro o GUARDAR CLAVE", "Paste your NVIDIA key and press Enter or SAVE KEY"),
+        };
+        StyleEdit(keyEdit, k, 16);
+        void SaveKey()
+        {
+            if (NimCoach.StoreApiKey(St, keyEdit.Text))
+            {
+                keyEdit.Text = "";
+                keyError = "";
+            }
+            else keyError = L("La clave debe empezar por nvapi-", "The key must start with nvapi-");
+            Changed();
+        }
+        keyEdit.TextSubmitted += _ => { SaveKey(); keyEdit.ReleaseFocus(); };
+        keyRow.AddChild(keyEdit);
+        keyRow.AddChild(Btn(L("GUARDAR CLAVE", "SAVE KEY"), VButton.Look.Secondary, SaveKey, 132, 36, 13));
+        keyRow.AddChild(Btn(L("BORRAR", "CLEAR"), VButton.Look.Ghost, () =>
+        {
+            NimCoach.ClearApiKey(St);
+            keyEdit.Text = "";
+            keyError = "";
+            Changed();
+        }, 92, 36, 13));
+        v.AddChild(keyRow);
         v.AddChild(Segmented("Weapon hand", new[] { "RIGHT", "LEFT" }, () => St.LeftHandedWeapon ? 1 : 0, i => St.LeftHandedWeapon = i == 1,
             note: () => Main.I.Valorant.Found
                 ? Loc.Spanish

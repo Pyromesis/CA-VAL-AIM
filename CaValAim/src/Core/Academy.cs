@@ -359,7 +359,7 @@ public static class Academy
             new[] { "Mira a la altura del pecho o del suelo.", "Pegar la mira a la pared, de modo que el enemigo aparece al lado.", "Limpiar dos ángulos a la vez." },
             "Head height, off the wall, one angle at a time.",
             "Altura de cabeza, separado de la pared, un ángulo cada vez.",
-            new[] { "flickx:tech-head-line", "siteclear", "peek", "peek_mix" },
+            new[] { "flickx:tech-head-line", "siteclear", "angleclear", "peek", "peek_mix" },
             new[]
             {
                 Yt("1vKfPS0OlGA", "Konpeki", "An Updated Crosshair Placement Guide for 2024"),

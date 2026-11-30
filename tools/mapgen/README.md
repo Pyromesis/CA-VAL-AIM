@@ -69,11 +69,11 @@ python gen_collision.py "C:\path\to\CA-VAL-AIM\maps" lotus ascent
 * Reads triangle positions straight from the GLB binary chunks (no Blender needed).
 * Applies each node's transform, then the frame the game uses:
   `final = (x, z, -y) + origin`, exactly like `RealMap.TryBuild`.
-* Clips everything to the playable volume derived from `MapSpots.<Map>.cs` (all authored
-  points ±50 m in XZ, −10 m/+14 m in Y, override with `MAPGEN_CLIP=x0,y0,z0,x1,y1,z1`,
-  disable with `MAPGEN_CLIP=0`). The GLBs also contain skyboxes, distant backdrops and
-  giant water/terrain plates; without the clip Fracture alone grew to ±1000 m and 41k
-  boxes of scenery nobody can walk on.
+* Clips everything to the full playable volume stored as `manifest.clip` by `build_maps.py` (with a legacy
+  fallback to `MapSpots.<Map>.cs`, all authored points ±50 m in XZ and −10 m/+14 m in Y).
+  `MAPGEN_CLIP=x0,y0,z0,x1,y1,z1` takes precedence over both and `MAPGEN_CLIP=0` disables clipping.
+  The GLBs also contain skyboxes, distant backdrops and giant water/terrain plates; without the clip
+  Fracture alone grew to ±1000 m and 41k boxes of scenery nobody can walk on.
 * Up-facing triangles (|normal.y| ≥ 0.55) become thin floor slabs, steep ones
   (|normal.y| ≤ 0.25, taller than 1.2 m, bigger than 1.5 m²) become vertical wall
   columns. Boxes are inset 0.08 m per side so a wall never swallows a doorway.
@@ -81,10 +81,14 @@ python gen_collision.py "C:\path\to\CA-VAL-AIM\maps" lotus ascent
   consecutive layers, so a 50 m wall is a handful of boxes instead of hundreds.
 * Writes `collision.json` and keeps the previous file as `collision.json.orig`
   (only the first time — reruns never overwrite the backup).
-* Unless `MAPGEN_FRESH=1`, the shipped boxes are kept and only the missing floors/walls
-  are appended. Full regeneration (`MAPGEN_FRESH=1`) is what the current files use: it
-  scores better on the audit for all eight maps, because the shipped files contained
-  walls that cut real corridors in half.
+* Regeneration is fresh by default so removed foliage, hidden prototypes and phantom boxes cannot be resurrected
+  from an old backup. `MAPGEN_MERGE_EXISTING=1` explicitly opts into the additive migration that keeps shipped boxes
+  and appends only missing floors/walls; `MAPGEN_FRESH=1` still forces fresh output when that opt-in is present.
+* Material classification uses whole words and CamelCase boundaries in both runtime and offline tools. Leaf cards are
+  not solid, while trunks, signs, doors, brick/plaster/roof and structural grass/moss blends remain collidable.
+* `MAPGEN_INCLUDE_VISTA=1` deliberately includes Vista levels in generation, sealing, trimming and the spawn audit.
+* Hidden-ground sealing uses 4×4 coverage per cell, preserves exposed lower-floor edges and never treats finished
+  brick/plaster/tile/roof surfaces as natural terrain hidden beneath a raised floor.
 
 A run over all eight maps takes a few minutes per map.
 
@@ -144,7 +148,7 @@ were sealed this way into the repository's (git-ignored) `dist-maps/maps`.
 
 ### Trimming the collision to the art (2.10)
 
-`gen_collision.py` voxelises *every* triangle of *every* level at 0.5 m, but the runtime only draws
+`gen_collision.py` voxelises every collidable triangle of every included level at 0.5 m, but the runtime only draws
 part of that (`GltfStrip` drops the `EnvCollision` hulls and the texture-only decals, `RealMap`
 skips the backdrop levels and Fracture's two prototype shells), and a 0.5 m voxel reaches up to half
 a metre past the surface it came from. Both leave collision where the player sees nothing: bullets
@@ -165,9 +169,10 @@ python trim_collision.py dist-maps/maps            # rewrites every map's collis
 python trim_collision.py dist-maps/maps --report   # only prints what would change
 ```
 
-The first run copies each map's `collision.json` to `<maps>/../collision-pretrim/<map>/collision.json`
-and always trims *that* backup, never an already trimmed file, so a second run does not shrink
-twice. `--backup <dir>` chooses another place for the backups.
+The first run copies each map's `collision.json` to `<maps>/../collision-pretrim/<map>/collision.json`.
+A SHA-256 sidecar identifies the previous trim output: an unchanged second run trims the backup again and never shrinks
+twice, while a regenerated or edited current file becomes the new input and refreshes the backup instead of being
+replaced by stale geometry. `--backup <dir>` chooses another place for the backups.
 
 Trimming removes solid volume, and the same box list is used for the bodies, the bullets and the
 line of sight, so a wall of collision that was invisible disappears from all three. That is the
@@ -197,9 +202,10 @@ made with it applied no longer lists the excluded nodes: delete it (or pass `--f
 whenever `collision.json` changes. `--spawn-unfiltered` bypasses existing exclusions and authored spot moves
 in the dev dump, so `--fresh-exclude` can rebuild them from all candidates without losing previously excluded
 points. The art check uses the same visible materials and levels as `trim_collision.py`; hidden collision hulls
-and decals are not visible floors or walls. Ship `spawn_exclude.json` next to `collision.json`. A last dump
+and decals are not visible floors or walls. Authored `MapSpot.Cuts` openings (such as Lotus' working stone door) are excluded from leak checks so a valid doorway is never sealed by the audit. Ship `spawn_exclude.json` next to `collision.json`. A last dump
 without `--spawn-unfiltered` and
-`audit_spawns.py ... --full-pool` (without `--write-exclude`) must then report every pool node ok.
+`audit_spawns.py ... --full-pool` (without `--write-exclude`) must then report every pool node ok. Both this command and
+`SpawnAudit` return nonzero for unsafe starts/spots; the Python command also fails on wall leaks and rejected drill spots.
 
 ## Caveats
 

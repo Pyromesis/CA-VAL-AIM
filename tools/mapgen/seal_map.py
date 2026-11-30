@@ -20,6 +20,7 @@ The input folder is never written to: the patched collision.json goes to <out>/<
 copied next to it as collision.json.orig the first time). Check the result with audit_collision.py and
 audit_spawns.py before shipping it.
 """
+
 import json
 import math
 import os
@@ -32,24 +33,24 @@ import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-import gen_collision as gc     # noqa: E402
-import audit_collision as ac   # noqa: E402
-import audit_spawns as au      # noqa: E402
+import gen_collision as gc  # noqa: E402
+import audit_collision as ac  # noqa: E402
+import audit_spawns as au  # noqa: E402
 
 
 def art_grid(folder, cell=0.5):
-    levels, origin, _ = gc.map_levels(folder)
+    levels, origin, man = gc.map_levels(folder)
     ox, oy, oz = origin
     key = os.path.basename(os.path.normpath(folder)).lower()
-    grid = gc.Grid(cell, gc.spot_bounds(key))
+    grid = gc.Grid(cell, gc.clip_for(man, key))
     for level in levels:
-        if re.search(r"(Vista|Skybox|Backdrop)", level, re.I):
+        if not gc.level_drawn(level):
             continue
         path = os.path.join(folder, level + ".glb")
         if not os.path.exists(path) or os.path.getsize(path) < 1024:
             continue
         js = gc.read_glb(path)
-        for pos, tri in gc.world_triangles(js):
+        for pos, tri in gc.world_triangles(js, gc.collision_material):
             w = pos[tri]
             f = np.empty_like(w)
             f[:, :, 0] = w[:, :, 2] + ox
@@ -107,7 +108,12 @@ def leak_walls(folder, boxes, seeds):
             b = np.array([n[0] * C, 0.0, n[1] * C])
             base = max(y, y2)
             d = np.array([float(dx), 0.0, float(dz)])
-            cand = idx.near(min(a[0], b[0]) - 0.05, min(a[2], b[2]) - 0.05, max(a[0], b[0]) + 0.05, max(a[2], b[2]) + 0.05)
+            cand = idx.near(
+                min(a[0], b[0]) - 0.05,
+                min(a[2], b[2]) - 0.05,
+                max(a[0], b[0]) + 0.05,
+                max(a[2], b[2]) + 0.05,
+            )
             if len(cand) == 0:
                 continue
             tr = idx.t[cand]
@@ -115,20 +121,40 @@ def leak_walls(folder, boxes, seeds):
             # ray test correctly rejects. Without the epsilon those walls were never patched.
             pad = 0.05
             origin = a - d * pad
-            t1, k1 = au.ray_hits(tr, np.array([origin[0], base + 0.9, origin[2]]), d, C + 2 * pad)
+            t1, k1 = au.ray_hits(
+                tr, np.array([origin[0], base + 0.9, origin[2]]), d, C + 2 * pad
+            )
             if k1 < 0:
                 continue
-            t2, k2 = au.ray_hits(tr, np.array([origin[0], base + 1.5, origin[2]]), d, C + 2 * pad)
+            t2, k2 = au.ray_hits(
+                tr, np.array([origin[0], base + 1.5, origin[2]]), d, C + 2 * pad
+            )
             if k2 < 0:
                 continue
             hit = origin + d * min(t1, t2)
             half = C * 0.5 + 0.02
-            if dx:   # crossing along X: a wall in the YZ plane
-                walls.append([round(hit[0] - 0.05, 3), round(base + 0.25, 3), round(hit[2] - half, 3),
-                              round(hit[0] + 0.05, 3), round(base + 2.2, 3), round(hit[2] + half, 3)])
+            if dx:  # crossing along X: a wall in the YZ plane
+                walls.append(
+                    [
+                        round(hit[0] - 0.05, 3),
+                        round(base + 0.25, 3),
+                        round(hit[2] - half, 3),
+                        round(hit[0] + 0.05, 3),
+                        round(base + 2.2, 3),
+                        round(hit[2] + half, 3),
+                    ]
+                )
             else:
-                walls.append([round(hit[0] - half, 3), round(base + 0.25, 3), round(hit[2] - 0.05, 3),
-                              round(hit[0] + half, 3), round(base + 2.2, 3), round(hit[2] + 0.05, 3)])
+                walls.append(
+                    [
+                        round(hit[0] - half, 3),
+                        round(base + 0.25, 3),
+                        round(hit[2] - 0.05, 3),
+                        round(hit[0] + half, 3),
+                        round(base + 2.2, 3),
+                        round(hit[2] + 0.05, 3),
+                    ]
+                )
     return walls, pairs, len(y_at)
 
 
@@ -138,10 +164,14 @@ def main(argv):
     do_hidden = "--no-hidden" not in args
     dump = None
     if "--dump" in args:
-        k = args.index("--dump"); dump = json.load(open(args[k + 1])); del args[k:k + 2]
+        k = args.index("--dump")
+        dump = json.load(open(args[k + 1]))
+        del args[k : k + 2]
     args = [a for a in args if not a.startswith("--no-")]
     src, dst = args[0], args[1]
-    names = args[2:] or sorted(d for d in os.listdir(src) if os.path.isdir(os.path.join(src, d)))
+    names = args[2:] or sorted(
+        d for d in os.listdir(src) if os.path.isdir(os.path.join(src, d))
+    )
     for key in names:
         t0 = time.time()
         sf = os.path.join(src, key)
@@ -164,14 +194,19 @@ def main(argv):
             nav = np.array(d["nav"]["pos"], np.float64).reshape(-1, 3)
             pool = d["nav"]["pool"]
             rng = np.random.default_rng(3)
-            pick = rng.choice(len(pool), min(60, len(pool)), replace=False) if pool else []
+            pick = (
+                rng.choice(len(pool), min(60, len(pool)), replace=False) if pool else []
+            )
             seeds = [start_of(dump, key)] + [list(nav[pool[i]]) for i in pick]
             added_wall, pairs, cells = leak_walls(sf, boxes + added_fill, seeds)
         out = boxes + added_fill + added_wall
         with open(os.path.join(df, "collision.json"), "w") as f:
             json.dump({"boxes": out}, f, separators=(",", ":"))
-        print(f"[{key}] {len(boxes)} shipped + {len(added_fill)} hidden-ground fills + {len(added_wall)} leak walls "
-              f"({pairs} crossings of {cells} reachable cells checked) -> {len(out)} boxes  [{time.time() - t0:.0f} s]", flush=True)
+        print(
+            f"[{key}] {len(boxes)} shipped + {len(added_fill)} hidden-ground fills + {len(added_wall)} leak walls "
+            f"({pairs} crossings of {cells} reachable cells checked) -> {len(out)} boxes  [{time.time() - t0:.0f} s]",
+            flush=True,
+        )
 
 
 if __name__ == "__main__":

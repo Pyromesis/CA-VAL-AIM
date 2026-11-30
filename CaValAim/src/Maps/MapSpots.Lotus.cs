@@ -35,7 +35,7 @@ public static partial class MapSpots
             E("Hut", -4.50f, 0.00f, 2.00f),
             E("Tree", 4.00f, 0.35f, 14.00f),
             E("Top", -6.00f, 3.75f, -13.90f),
-            E("A Stairs", -19.00f, 0.00f, -2.50f),
+            E("A Stairs", -18.90f, 0.00f, 1.05f),
             E("Drop", 3.00f, 0.75f, -15.50f, Stance.Crouch),
             E("Default", 2.00f, 0.00f, -3.50f),
             E("Back Site", -2.00f, 0.00f, -3.50f),

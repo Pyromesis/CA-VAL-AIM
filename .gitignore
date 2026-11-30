@@ -26,12 +26,14 @@ __pycache__/
 # ---- Release / export output ----
 dist/
 /dist-full/
+/dist-release-*/
 *.exe
 *.zip
 *.tpz
 
 # ---- Local scratch ----
 /.tmp-*
+/session/
 
 # ---- Local tools (CI downloads its own copies) ----
 /tools/godot/

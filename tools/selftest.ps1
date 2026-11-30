@@ -22,7 +22,7 @@ param(
   [string[]]$Modes = @("peek_mix", "flick", "gridshot", "spider", "tracking", "strafebots", "peek", "operator", "spray_vandal",
                        "spray_phantom", "spray_transfer", "counterstrafe", "peekduel", "siteclear", "flashmap", "deathmatch",
                        "microshot", "switch", "popup", "longtaps", "jumppeek", "jigglepeek", "postplant", "retake",
-                       "anchor", "sound", "flashpeek:phoenix", "recon:sova", "smokeexec:omen", "mobility:jett", "chamber:headhunter",
+                       "anchor", "angleclear", "sound", "flashpeek:phoenix", "recon:sova", "smokeexec:omen", "mobility:jett", "chamber:headhunter",
                        "anti-mirror", "flickx:sc-cartoon-dev-ts-static-angelic", "microx:sc-cartoon-1w3ts-pasu-micro-goated",
                        "trackv:sc-cartoon-waldots", "flickx:sc-voltaic-pat-target-switch",
                        "microx:sc-voltaic-microshot-speed-medium", "trackv:sc-voltaic-thin-gauntlet-easy",
@@ -228,6 +228,17 @@ $ex = Get-Exceptions $r.Text
 $why = if ($r.Code -ne 0) { "exit code $($r.Code) ($res)" } elseif ($ex.Count -gt 0) { "exception: $($ex[0].Trim())" } elseif ($res -notmatch 'RESULT: PASS') { "no PASS result" } else { "" }
 $detail = if ($res -match '\((.+)\)') { " ($($Matches[1]))" } else { "" }
 Report "drill previews$detail" ($why -eq "") $why $r
+
+# Angle Clear must drive the preview player out of cover and into real engagements, not merely spawn and time out.
+$r = Invoke-Godot "angleclear-preview-check" (@("--headless", "--fixed-fps", "60", "--path", $Project, "--") + $sandbox +
+    @("--map", "ascent", "--preview-check", "--preview-check-only", "angleclear", "--preview-check-secs", "12"))
+$angleLine = $r.Text -split "`r?`n" | Where-Object { $_ -match '^\[preview-check\] ok\s+angleclear:' } | Select-Object -Last 1
+$angleShots = if ($angleLine -match '(\d+) shots') { [int]$Matches[1] } else { 0 }
+$ex = Get-Exceptions $r.Text
+$why = if ($r.Code -ne 0) { "exit code $($r.Code)" } elseif ($ex.Count -gt 0) { "exception: $($ex[0].Trim())" } `
+    elseif (-not $angleLine) { "no successful Angle Clear preview line" } elseif ($angleShots -lt 1) { "the preview never reached a defender or fired" } `
+    elseif ($r.Text -notmatch '\[preview-check\] RESULT: PASS') { "no passing sweep result" } else { "" }
+Report "Angle Clear preview reaches defenders and fires ($angleShots shots)" ($why -eq "") $why $r
 
 # ---- 4. Smoke test: each drill runs 5 s with the simulated player, then its telemetry must load in the coach ----
 if (-not $SkipSmoke) {

@@ -71,6 +71,10 @@ public sealed class RunReview
     public Dictionary<string, float> Metrics = new();
     /// <summary>Aim Lab-style overshoot / undershoot / tremor evidence from this run.</summary>
     public SensFeedback? Sens;
+    /// <summary>Optional Bolt analysis; never serialized and never replaces the measured local review.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public NimCoachResult? Ai;
+    [System.Text.Json.Serialization.JsonIgnore] public bool AiPending;
+    [System.Text.Json.Serialization.JsonIgnore] public string AiError = "";
     /// <summary>Every play of the run, judged on its own (see <see cref="PlayByPlay"/>).</summary>
     public PlayAnalysis? Plays;
     /// <summary>Second-by-second read of the same run (lives inside <see cref="PlayAnalysis.Timeline"/>).</summary>

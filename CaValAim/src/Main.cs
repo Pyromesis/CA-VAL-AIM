@@ -243,6 +243,7 @@ public partial class Main : Node
             case "warmup" or "lockin": Callable.From(ShowLockIn).CallDeferred(); break;
             case "agents": Callable.From(ShowAgents).CallDeferred(); break; // + --agent jett, --agent-go routine|<drill> (AgentsScreen)
             case "academy": Callable.From(() => ShowAcademy(CmdLine.After("--technique"))).CallDeferred(); break;
+            case "mechanics": Callable.From(ShowMechanics).CallDeferred(); break;
             case "playlists": Callable.From(ShowPlaylists).CallDeferred(); break;
             case "routines" or "guide" or "glossary" or "data" or "credits":
                 RoutinesScreen.DevTab = CmdLine.After("--tab") ?? CmdLine.After("--screen");
@@ -433,6 +434,8 @@ public partial class Main : Node
     /// <summary>The technique library (menu ACADEMY); <paramref name="technique"/> opens that lesson.</summary>
     public void ShowAcademy() => SetScreen(new AcademyScreen());
     public void ShowAcademy(string? technique, Action? back = null) => SetScreen(new AcademyScreen(technique, back));
+    /// <summary>VALORANT execution curriculum: stopping, peeking, angle clearing, firing and reaction.</summary>
+    public void ShowMechanics() => SetScreen(new MechanicsScreen());
     /// <summary>The Lock-In setup screen (menu LOCK IN).</summary>
     public void ShowLockIn() => SetScreen(new Warmup.WarmupScreen());
     /// <summary>Shows any screen node (Lock-In check-in and step cards, sessions prepared with routine hooks, the hand-off).</summary>

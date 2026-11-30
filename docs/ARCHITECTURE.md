@@ -130,6 +130,7 @@ flowchart LR
     Menu -->|"STATS"| Stats["StatsScreen"]
     Menu -->|"SETTINGS"| Settings["SettingsScreen"]
     Menu -->|"ACADEMY"| Academy["AcademyScreen"]
+    Menu -->|"MECHANICS"| Mechanics["MechanicsScreen"]
     Stats --> Reaction["ReactionStatsScreen"]
     Profile --> SensLab["SensLabScreen"]
     SensLab --> Converter["SensitivityConverterScreen"]
@@ -168,6 +169,7 @@ flowchart LR
 | `SensitivityConverterScreen` | Documented physical hipfire conversion, custom yaw, Siege INI multipliers and separate osu! raw-input screen travel | `UI/SensitivityConverterScreen.cs`, `Core/GameSensitivity.cs` |
 | `RoutinesScreen` | Catalog plus FOR YOU: one complete measured-fault routine when evidence exists, otherwise the short guided plan | `UI/RoutinesScreen.cs` |
 | `AcademyScreen` | Bilingual technique and scenario-selection lessons with drills, videos, research links and credited guided preparation | `UI/AcademyScreen.cs`, `Core/Academy.cs` |
+| `MechanicsScreen` | Focused execution syllabus for stopping, peeks, angle clearing, spray and reaction, reusing the credited Academy lessons | `UI/MechanicsScreen.cs`, `UI/AcademyScreen.cs` |
 | `PreparationScreen` | Optional 3-minute hands, 2-minute mental and combined 5-minute timed guides with pause, skip, restart and sources | `UI/PreparationScreen.cs`, `Core/PreparationGuide.cs` |
 | `AgentsScreen` | 29 agents, roles, abilities, drills and agent routines | `UI/AgentsScreen.cs` |
 | `PlaylistsScreen` | Named sets of drills played back to back | `UI/PlaylistsScreen.cs` |
@@ -180,15 +182,15 @@ flowchart LR
 
 ## 4. The drill library
 
-`ModeRegistry.All` holds 42 factories and appends the 60 aim variants (`Modes/AimVariants.cs`), so the library has
-**102 entries**. Keys can carry an argument (`flashpeek:skye`, `smokeexec:omen`), and an instance's key includes it, so
+`ModeRegistry.All` holds 43 factories and appends the 60 aim variants (`Modes/AimVariants.cs`), so the base library has
+**103 entries** before the later training expansions. Keys can carry an argument (`flashpeek:skye`, `smokeexec:omen`), and an instance's key includes it, so
 stats and personal bests stay per agent.
 
 ```mermaid
 flowchart LR
-    LIB["Drill library<br/>102 entries"]
+    LIB["Base drill library<br/>103 entries + expansions"]
     LIB --> AIM["Aim family - 69<br/>Aim 9 + Flick 15 + Tracking 15<br/>+ Micro 15 + Reflex 15"]
-    LIB --> TAC["Tactical - 15<br/>Movement 5 + Recoil 3<br/>+ Utility 2 + Map 5"]
+    LIB --> TAC["Tactical - 16<br/>Movement 5 + Recoil 3<br/>+ Utility 2 + Map 6"]
     LIB --> VAL["Valorant - 5<br/>Strafe Bots, Peek, Operator,<br/>Long Taps, Arsenal"]
     LIB --> COA["Coach - 2<br/>Sens Finder, Crosshair Finder"]
     LIB --> OTH["Other - 6<br/>Reaction Test + Reaction Lab x5"]
@@ -205,7 +207,7 @@ flowchart LR
 | Movement | 5 | Counter-Strafe, Peek Duel, Jump Peek, Jiggle Peek, Peek Mix |
 | Recoil | 3 | Spray Control Vandal, Spray Control Phantom, Spray Transfer |
 | Utility | 2 | Flash Dodge, Sound Lock |
-| Map | 5 | Site Clear, Post Plant, Retake, Anchor, Deathmatch |
+| Map | 6 | Site Clear, Angle Clear, Post Plant, Retake, Anchor, Deathmatch |
 | Valorant | 5 | Strafe Bots, Peek, Operator, Long Taps, Arsenal |
 | Coach | 2 | Sens Finder, Crosshair Finder |
 | Other | 6 | Reaction Test and the five Reaction Lab categories |
@@ -564,6 +566,7 @@ flowchart TD
 
 - **13 maps**: Abyss, Ascent, Bind, Breeze, Corrode, Fracture, Haven, Icebox, Lotus, Pearl, Split, Summit, Sunset.
 - `RealMap` loads each part once, strips painted backdrop levels, and falls back to the blockout when a part is missing.
+- Runtime and offline collision classification agree on foliage cards versus solid trunks and structural ground blends. The manifest's full-playable-volume clip, nonvisual-level exclusions and occupied-wall trimming keep phantom floors, walls and invisible corners out of the generated set.
 - `MapArt` maps world metres to minimap pixels from valorant-api's own transform; a missing PNG only costs the art, never
   a screen.
 - Releases download the map set from the `maps` pre-release and stop if any of the 13 is missing.
@@ -721,6 +724,7 @@ flowchart LR
 | Coach, metrics, play-by-play, Sens Lab | `Analysis/Coach.cs`, `RunAnalysis.cs`, `PlayByPlay.cs`, `SensLab.cs`, `LiveCoach.cs` |
 | Game sensitivity conversion models and sources | `Core/GameSensitivity.cs`, `Core/GameSensitivityChecks.cs`, `UI/SensitivityConverterScreen.cs`, `docs/SENSITIVITY_CONVERTER.md` |
 | Academy, preparation guides and cited sources | `Core/Academy.cs`, `Core/PreparationGuide.cs`, `UI/AcademyScreen.cs`, `UI/PreparationScreen.cs`, `CaValAim/CREDITS.md`, `reports/Preparación y entrenamiento de aim.md` |
+| Optional Bolt analysis | `Analysis/NimCoach.cs`, `Analysis/GameplayChecks.cs`, `Game/GameSession.cs`, `UI/Hud.cs`, `UI/SettingsScreen.cs`; opt-in aggregate metrics only, JSON schema + local semantic validation, no chat. Production-enabled keys are stored DPAPI-encrypted per user or read from the environment; disabled by default. |
 | Lock-In | `Warmup/*` |
 | Maps, real geometry, minimaps | `World/RealMap.cs`, `Maps/*`, `UI/MapArt.cs` |
 | Rewind | `UI/RewindScreen.cs`, `RewindView3D.cs`, `Game/Replay/*` |

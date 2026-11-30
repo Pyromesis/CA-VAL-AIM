@@ -22,6 +22,7 @@ public static class ModeRegistry
         () => new PeekDuelMode("close"),
         () => new PeekDuelMode("long"),
         () => new SiteClearMode(),
+        () => new AngleClearMode(),
         () => new FlashDodgeMode(),
         () => new ReactionMode(),
         () => new SensFinderMode(),

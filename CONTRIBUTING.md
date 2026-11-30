@@ -16,6 +16,10 @@ CA-VAL-AIM was called ValTraining up to 1.17.0. Thanks for helping! Bug reports,
    --write-data`.
 4. **Nothing leaves the PC** except the optional update check to `api.github.com` and the download of a newer release
    from this project's GitHub Releases. There is no analytics, telemetry upload, in-app bug relay or Discord integration.
+   A separate **opt-in NVIDIA Bolt integration** may send aggregate run metrics to `integrate.api.nvidia.com`;
+   it never sends raw frames, replays, account data or VALORANT configuration and is disabled by default. Production use
+   requires a user-provided key with production permission. Development trials must stay in `--dev`. Keys can come from
+   `NVIDIA_API_KEY` or a DPAPI-encrypted field in Settings, never from source or logs.
 5. **Stay compatible.** Settings and stats files from older versions must keep loading. If that is impossible, it is a
    MAJOR version.
 

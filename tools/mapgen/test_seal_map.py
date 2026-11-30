@@ -37,6 +37,19 @@ class SealMapTests(unittest.TestCase):
         self.assertLessEqual(float(walls[0][0]), 0.0)
         self.assertGreaterEqual(float(walls[0][3]), 0.0)
 
+    def test_art_grid_uses_the_full_manifest_clip(self):
+        clip = (-120.0, -20.0, -80.0, 100.0, 30.0, 140.0)
+        with (
+            patch.object(
+                seal_map.gc, "map_levels", return_value=([], (0, 0, 0), {"clip": clip})
+            ),
+            patch.object(
+                seal_map.gc, "spot_bounds", return_value=(-1, -1, -1, 1, 1, 1)
+            ),
+        ):
+            grid = seal_map.art_grid("unused/testmap")
+        self.assertEqual(grid.clip, clip)
+
 
 if __name__ == "__main__":
     unittest.main()

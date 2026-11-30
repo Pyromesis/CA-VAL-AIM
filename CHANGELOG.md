@@ -1,6 +1,16 @@
 # Changelog
 
-## [Unreleased]
+## [2.16.0] - 2026-11-29
+
+### Added
+
+- An opt-in **Nemotron 3.5 Bolt E4B** post-run analysis returns structured summaries, measured evidence and safe practice tasks without any chat interface. Local diagnosis and neural predictions remain authoritative; strict drill allowlists, evidence checks, direction rules and an offline fallback reject contradictory or invented advice. Users can enter a production-enabled NVIDIA key in Settings, stored DPAPI-encrypted for the current Windows user, or use `NVIDIA_API_KEY`. Analysis is disabled by default, clean runs create no request and keys never enter source or release assets.
+- A dedicated **MECHANICS** section gathers five bilingual execution lessons for stopping/counter-strafing, peeking, crosshair placement and angle clearing, spray control and reaction. The new **Angle Clear** map drill measures total exposure, overlapping threats and clear time while defenders hold real positions.
+
+### Fixed
+
+- Rebuilt collision for all 13 maps against the complete playable volume. Leaves, grass cards and ivy no longer lift or block the player, while trunks, gravel, structural moss blends, brick floors, plaster walls, roofs and door frames remain solid; nonvisual prototype shells no longer create phantom floors or walls. Restored the reported Abyss and Split floors, recovered Ascent's grass-blend brick floors and moved Fracture's start/A Link and Lotus' A Stairs to reachable visible ground.
+- Deathmatch no longer re-enables excluded or unsafe navigation nodes when fewer than 40 safe candidates remain. Runtime and offline spawn audits now return failure for unsafe starts, rejected drill spots and wall leaks; fresh regeneration and backup-aware trimming cannot silently restore discarded geometry.
 
 ## [2.15.1] - 2026-11-27
 

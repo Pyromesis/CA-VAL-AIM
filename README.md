@@ -22,7 +22,7 @@
 
 <img src="docs/screenshots/15-gridshot-v2.11.png" alt="Gridshot in v2.11.0, with the redesigned first-person viewmodel and HUD" width="100%">
 
-| **402 drills** | **13 maps** | **29 agents** | **8 skills** |
+| **403 drills** | **13 maps** | **29 agents** | **8 skills** |
 |:---:|:---:|:---:|:---:|
 | Aim, reaction minigames, movement, utility and recoil | Real extracted geometry and minimaps | Signature, role, Lock-In and Voltaic routines | Ranked by a coach that explains the fix |
 
@@ -108,7 +108,7 @@ If several VALORANT accounts have played on the PC, pick one in Settings. Every 
 
 ## Drills
 
-**402 library exercises across 11 sections**, plus the separate agent screen. This release adds 180 aim-training progressions and 50 reaction exercises (10 mechanics × 5 levels). Progressions change distance, target size, motion, timing or required contact—not just the name.
+**403 library exercises across 11 sections**, plus the separate agent screen. This release adds 180 aim-training progressions and 50 reaction exercises (10 mechanics × 5 levels). Progressions change distance, target size, motion, timing or required contact—not just the name.
 
 | Section | Exercises | Section | Exercises |
 |---|---:|---|---:|
@@ -117,7 +117,7 @@ If several VALORANT accounts have played on the PC, pick one in Settings. Every 
 | Fine corrections | 42 | Curved control | 20 |
 | Sensitivity | 25 | Switch and confirm | 20 |
 | Reaction and acquisition | 64 | Reaction minigames | 35 |
-| Combat, movement and utility | 22 | | |
+| Combat, movement and utility | 23 | | |
 
 ### Reaction games with and without aim
 
@@ -134,7 +134,7 @@ If several VALORANT accounts have played on the PC, pick one in Settings. Every 
 | **VALORANT** | Strafe Bots, Peek Practice, Operator, Long-range Taps, Arsenal Range (every weapon's damage and time to kill) |
 | **Recoil** | Vandal Spray, Phantom Spray, Spray Transfer |
 | **Movement** | Counter-Strafe, Peek Duels, Jump Peek, Jiggle Peek |
-| **Map** | Site Clear, Deathmatch (12-player free-for-all; Easy / Medium / Hard / Nightmare bots), Post-Plant, Retake, Site Anchor on all 13 maps |
+| **Map** | Site Clear, Angle Clear (single-angle exposure and overlapping-threat tracking), Deathmatch (12-player free-for-all; Easy / Medium / Hard / Nightmare bots), Post-Plant, Retake, Site Anchor on all 13 maps |
 | **Utility** | Flash Dodge (Phoenix, Breach, KAY/O, Skye, Yoru, Vyse, Gekko), Sound Lock |
 | **Agents** | Signature and role drills for all 29 agents, plus an agent Lock-In |
 | **Coach** | Sens Finder, Crosshair Finder |
@@ -223,6 +223,7 @@ The Vandal and Phantom patterns are measured from the real sprays ([SprayTrace](
 - Open **Settings → Sensitivity and crosshair → Category profiles** to set sensitivity by drill category and review a general recommendation based on recorded results. When the evidence is consistent, Sens Lab puts the calculated candidate, its direction and cm/360 next to a matched A/B test button; it is applied only if it improves.
 - Open **SENSITIVITY** from the main menu for a focused view of your current sens, eDPI, cm/360 and measured faults. A corrective routine appears only after sufficient evidence identifies a fault; balanced or insufficient profiles get no routine.
 - Open **ACADEMY** to choose scenarios by measured fault and learn flick/braking, palm/claw/fingertip grips, safe mobility and mental resets with direct video, research and official-guide citations. Optional timed guides cover hands in 3 minutes, mental reset in 2 minutes or both in 5 minutes; Lock-In links the complete sequence. RAMP is labelled experimental and pain, numbness, reduced strength or rising tilt are reasons to stop. See the [research report](reports/Preparación%20y%20entrenamiento%20de%20aim.md).
+- Open **MECHANICS** for a focused execution curriculum: counter-strafe and stopping, peek selection, crosshair placement and one-angle clearing, spray control and reaction. Each lesson links directly to its drills and credited guides; **Angle Clear** adds measurable exposure and overlapping-angle feedback on real maps.
 - Open **CONVERTER** to preserve hipfire cm/360 between 12 FPS presets or a custom yaw, including the documented nonlinear PUBG and Minecraft scales and Siege's INI multiplier. osu! uses raw-input cm per screen width instead of a false 2D/rotation equivalence. Copy the result, or explicitly apply its VALORANT equivalent and DPI only to CA-VAL-AIM. See the [models and sources](docs/SENSITIVITY_CONVERTER.md).
 - In an eligible drill, use **Find sensitivity** in the pause menu. It stays enabled until you turn it off. Consistently stopping short can raise the setting, and consistently going past the target can lower it. Sensitivity history and shot outcomes stay on your PC.
 - Choose **Restart as warm-up** from the pause menu to practise without coaching or practice points. Choose **Restart with coach** to return to an evaluated round.
@@ -231,6 +232,8 @@ The Vandal and Phantom patterns are measured from the real sprays ([SprayTrace](
 ## Aim coach
 
 Evaluated runs record mouse input, crosshair path, shots and events to `%APPDATA%\CA-VAL-AIM\telemetry`. Free play saves each evaluated cycle. The coach uses these local records to build the following views.
+
+With a production-enabled NVIDIA key, **Settings → Gameplay → AI ANALYSIS** can add a post-run analysis from **Nemotron 3.5 Bolt E4B**. It is not a chat: the model only receives aggregate metrics and local findings, then returns evidence and structured practice tasks. The local diagnosis, drill allowlists and semantic direction rules reject unsafe advice (including increasing a measured fault), with an offline fallback. The key is entered in Settings and stored **DPAPI-encrypted for the current Windows user**, or read from `NVIDIA_API_KEY`. It is off by default and only requests corrective analysis when the local coach has a measured finding. Development trials stay in `--dev`; production requires a key that explicitly permits it. See [the AI coach integration notes](CaValAim/docs/AI_COACH.md).
 
 | | |
 |---|---|

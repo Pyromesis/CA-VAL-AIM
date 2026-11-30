@@ -16,12 +16,12 @@ static class RunAnalysis
     static readonly HashSet<string> SpawnBotModes = new() { "strafebots", "counterstrafe", "switch" };
     static readonly HashSet<string> SeenBotModes = new()
     {
-        "peek", "peekduel", "siteclear", "deathmatch", "longtaps", "jumppeek", "jigglepeek", "peek_mix",
+        "peek", "peekduel", "siteclear", "angleclear", "deathmatch", "longtaps", "jumppeek", "jigglepeek", "peek_mix",
         "flashpeek", "recon", "smokeexec", "mobility", "chamber", "postplant", "retake", "anchor", "sound",
     };
     static readonly HashSet<string> MovementModes = new()
     {
-        "counterstrafe", "peekduel", "siteclear", "flashmap", "deathmatch", "jumppeek", "jigglepeek",
+        "counterstrafe", "peekduel", "siteclear", "angleclear", "flashmap", "deathmatch", "jumppeek", "jigglepeek",
         "flashpeek", "recon", "smokeexec", "mobility", "chamber", "postplant", "retake", "anchor", "sound",
     };
 

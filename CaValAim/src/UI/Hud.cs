@@ -29,6 +29,7 @@ public partial class Hud : Control
     LineEdit? sensEdit;
     float overlayAt;
     int locRev = Loc.Revision;
+    int lastAiRevision;
 
     // aim coach: cue shown during the countdown (from a "Practise" button or the last run's review)
     CoachData.Focus? focus, nextFocus;
@@ -139,6 +140,11 @@ public partial class Hud : Control
             insightsPending = false;
             var rv = CoachData.ReviewFor(s);
             if (rv != null && rv.Issues.Any(i => ri.Moments.Any(m => m.Code == i.Id))) RebuildOverlay(size, keepTime: true);
+        }
+        if (overlay != null && s.State == GameSession.St.Results && lastAiRevision != s.AiRevision)
+        {
+            lastAiRevision = s.AiRevision;
+            RebuildOverlay(size, keepTime: true);
         }
         if (overlay != null)
         {
@@ -883,6 +889,7 @@ public partial class Hud : Control
             overlay.Visible = pauseOptions == null;
         }
         else BuildResults(size, k);
+        lastAiRevision = s.AiRevision;
         Loc.Apply(overlay);
     }
 
@@ -1750,6 +1757,22 @@ public partial class Hud : Control
             }
             if (coach.Plays is { HasData: true } plays)
                 ActionButton(detail, L("Play by play", "Jugada a jugada"), () => OpenPlays(plays));
+            if (coach.AiPending)
+                AddText(detail, L("AI ANALYSIS: analysing aggregate metrics…", "ANÁLISIS IA: analizando métricas agregadas…"), 15, UiTheme.Dim);
+            if (coach.Ai is { } ai)
+            {
+                Rule(detail);
+                AddText(detail, L("AI ANALYSIS", "ANÁLISIS IA"), 19, UiTheme.Teal, display: true);
+                AddText(detail, ai.Summary, 16, UiTheme.Text);
+                AddText(detail, L("Evidence used", "Evidencia utilizada") + ": " + string.Join(" · ", ai.Evidence), 14, UiTheme.Dim);
+                foreach (var task in ai.Tasks)
+                {
+                    AddText(detail, $"{CoachData.DrillName(task.Drill)} · {task.Minutes} min — {task.Reason}", 16, UiTheme.TextSoft);
+                    foreach (var instruction in task.Instructions) AddText(detail, "•  " + instruction, 15, UiTheme.Text);
+                }
+            }
+            if (!string.IsNullOrWhiteSpace(coach.AiError))
+                AddText(detail, L("AI analysis unavailable; the measured local review is shown instead.", "Análisis IA no disponible; se muestra la revisión local medida.") + $" ({coach.AiError})", 14, UiTheme.Dim);
             ActionButton(detail, L("Coach profile", "Perfil del coach"), Main.I.ShowProfile);
         }
     }

@@ -1517,6 +1517,7 @@ public static class CoachCli
             // Support table.
             var S = Game.Replay.ReplayFile.SupportFor;
             bool sup = S("flick") == Game.Replay.ReplaySupport.Full && S("deathmatch") == Game.Replay.ReplaySupport.Full && S("peek_mix") == Game.Replay.ReplaySupport.Full
+                && S("angleclear") == Game.Replay.ReplaySupport.Full
                 && S("flashpeek:skye") == Game.Replay.ReplaySupport.Partial && S("anchor:killjoy") == Game.Replay.ReplaySupport.Partial
                 && S("retake") == Game.Replay.ReplaySupport.Partial && S("something_new") == Game.Replay.ReplaySupport.Partial
                 && S("reaction") == Game.Replay.ReplaySupport.None && S("sensfinder") == Game.Replay.ReplaySupport.None && S("xhairfinder") == Game.Replay.ReplaySupport.None;

@@ -5,6 +5,10 @@ CA-VAL-AIM (formerly ValTraining) is a fan-made aim/movement trainer and is not 
 Except for the original flash audio described below, every other third-party asset bundled in `assets/` is released under **CC0 1.0 Universal (public domain)**: <https://creativecommons.org/publicdomain/zero/1.0/>.
 Credit is not required, but these creators deserve it. Thank you!
 
+## Optional hosted AI
+
+- **Nemotron 3.5 Bolt E4B** — NVIDIA Corporation. Optional hosted inference only; the model is not bundled in the app or release. Model/API: <https://build.nvidia.com/nvidia/nemotron-3.5-bolt-e4b>. License: OpenMDW 1.1 <https://github.com/OpenMDW/OpenMDW/blob/main/1.1/LICENSE.OpenMDW-1.1>. API use requires the user's own key and production permission; development trials remain development-only.
+
 ## Upstream project
 
 CA-VAL-AIM is a modified version of **ValTrainer** (<https://github.com/idoraz1/ValTrainer>), copyright (C) 2026

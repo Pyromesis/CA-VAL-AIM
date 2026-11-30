@@ -14,19 +14,25 @@ public partial class AcademyScreen : ScreenBase
 {
     string selected;
     readonly Action? back;
+    protected readonly Technique[] Syllabus;
     internal Action? BackAction => back;
+    internal int SyllabusLength => Syllabus.Length;
+    internal string SelectedId => selected;
+    protected virtual string PageTitle => L("ACADEMIA", "ACADEMY");
+    protected virtual string PageSubtitle => L("TÉCNICAS DE AIM, EJERCICIOS PARA CADA UNA Y GUÍAS EN VÍDEO CON SUS AUTORES", "AIM TECHNIQUES, A DRILL FOR EACH AND VIDEO GUIDES WITH THEIR AUTHORS");
 
     public AcademyScreen() : this(null) { }
 
     /// <param name="techniqueId">Lesson to open (a coach finding's technique); null = the first one.</param>
     /// <param name="back">Where Esc / BACK returns to; null = the main menu.</param>
-    public AcademyScreen(string? techniqueId, Action? back = null)
+    public AcademyScreen(string? techniqueId, Action? back = null, IEnumerable<Technique>? syllabus = null)
     {
-        selected = Academy.Find(techniqueId ?? "")?.Id ?? Academy.All[0].Id;
+        Syllabus = (syllabus ?? Academy.All).ToArray();
+        selected = Syllabus.FirstOrDefault(t => string.Equals(t.Id, techniqueId, StringComparison.OrdinalIgnoreCase))?.Id ?? Syllabus[0].Id;
         this.back = back;
     }
 
-    static string L(string es, string en) => Loc.Spanish ? es : en;
+    protected static string L(string es, string en) => Loc.Spanish ? es : en;
 
     protected override void Back()
     {
@@ -40,8 +46,7 @@ public partial class AcademyScreen : ScreenBase
         root.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         AddChild(root);
 
-        page.AddChild(Heading(L("ACADEMIA", "ACADEMY"),
-            L("TÉCNICAS DE AIM, EJERCICIOS PARA CADA UNA Y GUÍAS EN VÍDEO CON SUS AUTORES", "AIM TECHNIQUES, A DRILL FOR EACH AND VIDEO GUIDES WITH THEIR AUTHORS")));
+        page.AddChild(Heading(PageTitle, PageSubtitle));
 
         var columns = HBox(28 * K);
         columns.SizeFlagsVertical = SizeFlags.ExpandFill;
@@ -53,7 +58,7 @@ public partial class AcademyScreen : ScreenBase
         list.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         listScroll.AddChild(list);
         columns.AddChild(listScroll);
-        foreach (var t in Academy.All)
+        foreach (var t in Syllabus)
         {
             string id = t.Id;
             var b = Btn(t.Name, id == selected ? VButton.Look.Primary : VButton.Look.Secondary, () => { selected = id; Rebuild(); }, 290, 42, 15);
@@ -69,7 +74,7 @@ public partial class AcademyScreen : ScreenBase
         scroll.AddChild(body);
         columns.AddChild(scroll);
 
-        var lesson = Academy.Find(selected) ?? Academy.All[0];
+        var lesson = Syllabus.FirstOrDefault(t => t.Id == selected) ?? Syllabus[0];
         void Line(string text, Font font, float px, Color color)
         {
             // Lesson text is already in the UI language: bypass the English → Spanish table.

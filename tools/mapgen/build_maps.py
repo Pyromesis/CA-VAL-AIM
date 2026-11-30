@@ -64,8 +64,13 @@ def floor_at(boxes, x, z, y_hint, radius=1.5):
     if not boxes:
         return None
     b = np.asarray(boxes, dtype=np.float64)
-    sel = ((b[:, 0] <= x + radius) & (b[:, 3] >= x - radius) & (b[:, 2] <= z + radius) & (b[:, 5] >= z - radius)
-           & (b[:, 4] <= y_hint + 3.0))
+    sel = (
+        (b[:, 0] <= x + radius)
+        & (b[:, 3] >= x - radius)
+        & (b[:, 2] <= z + radius)
+        & (b[:, 5] >= z - radius)
+        & (b[:, 4] <= y_hint + 3.0)
+    )
     if not sel.any():
         return None
     return float(b[sel, 4].max())
@@ -82,24 +87,48 @@ def build(folder: Path, key: str, api):
         origin = [-sp["y"] / 100.0, -sp.get("z", 0) / 100.0, sp["x"] / 100.0]
 
     def game(loc):
-        return (loc["y"] / 100 + origin[0], loc.get("z", 0) / 100 + origin[1], -loc["x"] / 100 + origin[2])
+        return (
+            loc["y"] / 100 + origin[0],
+            loc.get("z", 0) / 100 + origin[1],
+            -loc["x"] / 100 + origin[2],
+        )
 
     pts = np.array([game(c["location"]) for c in m["callouts"]])
     margin = 16.0
-    clip = (pts[:, 0].min() - margin, pts[:, 1].min() - 12.0, pts[:, 2].min() - margin,
-            pts[:, 0].max() + margin, pts[:, 1].max() + 18.0, pts[:, 2].max() + margin)
+    clip = (
+        pts[:, 0].min() - margin,
+        pts[:, 1].min() - 12.0,
+        pts[:, 2].min() - margin,
+        pts[:, 0].max() + margin,
+        pts[:, 1].max() + 18.0,
+        pts[:, 2].max() + margin,
+    )
 
     def write_manifest():
-        (folder / "manifest.json").write_text(json.dumps({
-            "key": key, "map": token,
-            "origin_x": round(origin[0], 3), "origin_y": round(origin[1], 3), "origin_z": round(origin[2], 3),
-            "site_letter": site, "site": list(map(lambda v: round(v, 3), game(sp))),
-            "levels": levels,
-        }, indent=2))
+        (folder / "manifest.json").write_text(
+            json.dumps(
+                {
+                    "key": key,
+                    "map": token,
+                    "origin_x": round(origin[0], 3),
+                    "origin_y": round(origin[1], 3),
+                    "origin_z": round(origin[2], 3),
+                    "site_letter": site,
+                    "site": list(map(lambda v: round(v, 3), game(sp))),
+                    "levels": levels,
+                    # gen_collision must cover every site, not only the single drill described by MapSpots.<Map>.cs.
+                    "clip": [round(float(v), 2) for v in clip],
+                },
+                indent=2,
+            )
+        )
 
     write_manifest()
     os.environ["MAPGEN_CLIP"] = ",".join(f"{v:.2f}" for v in clip)
-    print(f"[{key}] {token} site {site}: origin {np.round(origin, 2).tolist()} clip {np.round(clip, 1).tolist()}", flush=True)
+    print(
+        f"[{key}] {token} site {site}: origin {np.round(origin, 2).tolist()} clip {np.round(clip, 1).tolist()}",
+        flush=True,
+    )
     boxes, tris = gc.generate(str(folder), verbose=False)
 
     if not fixed:
@@ -111,12 +140,17 @@ def build(folder: Path, key: str, api):
                 bx[1] -= f
                 bx[4] -= f
             origin[1] -= f
+            clip = (clip[0], clip[1] - f, clip[2], clip[3], clip[4] - f, clip[5])
             write_manifest()
-            clip_y = (clip[1] - f, clip[4] - f)
-            print(f"    floor at site {f:+.2f} m -> origin_y {origin[1]:.2f} (clip y {clip_y[0]:.1f}..{clip_y[1]:.1f})")
+            clip_y = (clip[1], clip[4])
+            print(
+                f"    floor at site {f:+.2f} m -> origin_y {origin[1]:.2f} (clip y {clip_y[0]:.1f}..{clip_y[1]:.1f})"
+            )
         else:
             print(f"    floor at site: {f}")
-    (folder / "collision.json").write_text(json.dumps({"boxes": boxes}, separators=(",", ":")))
+    (folder / "collision.json").write_text(
+        json.dumps({"boxes": boxes}, separators=(",", ":"))
+    )
     print(f"    {len(levels)} levels, {tris} tris -> {len(boxes)} boxes", flush=True)
 
 

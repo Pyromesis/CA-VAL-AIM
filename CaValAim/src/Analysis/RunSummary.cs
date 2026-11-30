@@ -23,7 +23,7 @@ static class RunSummary
     static readonly HashSet<string> CoachModes = new()
     {
         "flickx", "microx", "reflex", "trackv", "airtrack", "reacttrack", "reactlab",
-        "flick", "spider", "gridshot", "tracking", "strafebots", "peek", "counterstrafe", "peekduel", "siteclear", "flashmap", "deathmatch",
+        "flick", "spider", "gridshot", "tracking", "strafebots", "peek", "counterstrafe", "peekduel", "siteclear", "angleclear", "flashmap", "deathmatch",
         "reaction", "spray_vandal", "spray_phantom", "microshot", "popup", "longtaps", "jumppeek", "jigglepeek", "peek_mix",
         "flashpeek", "recon", "smokeexec", "mobility", "chamber", "postplant", "retake", "anchor", "sound",
         "switch", "operator", "spray_transfer",
@@ -47,7 +47,7 @@ static class RunSummary
             "operator" => S("let a few agents cross the gap while you hold it", "deja que varios agentes crucen el hueco mientras lo cubres"),
             "peek" => S("let a few bots peek you", "deja que varios bots se asomen"),
             "counterstrafe" => S("stop and shoot a few times", "detente y dispara varias veces"),
-            "peekduel" or "siteclear" or "deathmatch" => S("get a few duels in", "completa algunos duelos"),
+            "peekduel" or "siteclear" or "angleclear" or "deathmatch" => S("get a few duels in", "completa algunos duelos"),
             "flashmap" => S("face a few flashes", "enfréntate a varios flashes"),
             "reactlab" => S("complete a few stimulus trials", "completa varios intentos con estímulo"),
             "reaction" => S("finish the trials", "completa las pruebas"),

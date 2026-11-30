@@ -84,6 +84,7 @@ public partial class GameSession : Node3D, IGame
     public RunRecord? Record { get; private set; }
     /// <summary>Aim-coach review of the run that just finished (results screen).</summary>
     public RunReview? Review { get; private set; }
+    public int AiRevision { get; private set; }
     /// <summary>Everything recorded during the current run (frames, shots, events).</summary>
     public RunTelemetry Telemetry { get; private set; } = new();
     float frameDx, frameDy;
@@ -152,7 +153,7 @@ public partial class GameSession : Node3D, IGame
     float demoSeenAt = -1;
     bool demoRight;
 
-    /// <summary>Site Clear preview: walk the bot navigation path from the spawn through the choke towards the site (keys
+    /// <summary>Site Clear / Angle Clear preview: walk the bot navigation path from the spawn through the choke towards the site (keys
     /// steered relative to where the simulated player looks), and stand still to shoot while a defender is in sight.</summary>
     bool DemoWalkKey(InputBinding k)
     {
@@ -391,7 +392,7 @@ public partial class GameSession : Node3D, IGame
                 ? View.Eye.X < 4.4f && key == Main.I.Valorant.KeyRight
                 : View.Eye.X > 0.52f && key == Main.I.Valorant.KeyLeft;
         }
-        if (Demo && Mode.Key == "siteclear") { demoPath = null; demoPathTask = null; Mover.KeyOverride = DemoWalkKey; }
+        if (Demo && Mode.Key is "siteclear" or "angleclear") { demoPath = null; demoPathTask = null; Mover.KeyOverride = DemoWalkKey; }
         Respawn(Mode.StartFeet, Mode.StartYaw);
         Blind.Reset();
         bool straightIn = Demo || freePlayLoop; // the preview and free play's own loop get straight to it (no countdown splash)
@@ -1132,7 +1133,33 @@ public partial class GameSession : Node3D, IGame
         }
         if (FreePlay) { freePlayLoop = true; Restart(); return; } // archive each completed cycle before continuing
         ApplyProgressive();
+        if (OnFinished == null) StartAiReview();
         if (OnFinished is { } done) { OnFinished = null; done(this); } // routine: next step instead of the results screen
+    }
+
+    void StartAiReview()
+    {
+        if (Review == null || Review.Issues.Count == 0 || !NimCoach.ShouldAnalyze(Main.I.Settings)) return;
+        var review = Review;
+        var run = Telemetry;
+        review.AiPending = true;
+        AiRevision++;
+        var request = NimCoach.BuildRequest(run, review);
+        Task.Run(async () =>
+        {
+            var fetch = await NimCoach.FetchAsync(request).ConfigureAwait(false);
+            Callable.From(() =>
+            {
+                if (State != St.Results || Review != review) return;
+                var response = fetch.Error.Length > 0
+                    ? new NimCoachResponse(null, fetch.Error, fetch.Seconds)
+                    : NimCoach.ValidateResponse(fetch.Content, review, fetch.Seconds);
+                review.AiPending = false;
+                review.Ai = response.Analysis;
+                review.AiError = response.Error;
+                AiRevision++;
+            }).CallDeferred();
+        });
     }
 
     /// <summary>

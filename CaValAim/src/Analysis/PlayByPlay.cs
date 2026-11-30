@@ -140,7 +140,7 @@ public static class PlayByPlay
     static readonly HashSet<string> EngagementModes = new()
     {
         "flick", "spider", "gridshot", "microshot", "popup", "flickx", "microx", "reflex",
-        "strafebots", "counterstrafe", "switch", "peek", "peekduel", "siteclear", "deathmatch",
+        "strafebots", "counterstrafe", "switch", "peek", "peekduel", "siteclear", "angleclear", "deathmatch",
         "longtaps", "jumppeek", "jigglepeek", "peek_mix", "flashpeek", "recon", "smokeexec",
         "mobility", "chamber", "postplant", "retake", "anchor", "sound", "arsenal",
     };

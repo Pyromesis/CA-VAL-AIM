@@ -1,6 +1,16 @@
 # Registro de cambios
 
-## [Sin publicar]
+## [2.16.0] - 2026-11-29
+
+### Añadido
+
+- Un análisis opcional tras cada partida con **Nemotron 3.5 Bolt E4B** genera resumen, evidencia medida y tareas seguras sin chat. El diagnóstico local y las predicciones neuronales siguen teniendo autoridad; listas de ejercicios permitidos, comprobación de evidencia, reglas de dirección y fallback offline rechazan consejos contradictorios o inventados. Cada usuario puede introducir una clave NVIDIA con permiso de producción en Configuración, guardada cifrada con DPAPI para el usuario actual de Windows, o usar `NVIDIA_API_KEY`. Está desactivado por defecto, las partidas limpias no crean solicitudes y las claves nunca entran en el código ni en los assets de la release.
+- Una sección dedicada de **MECÁNICAS** reúne cinco lecciones bilingües de ejecución: parada/counter-strafe, peeks, colocación de mira y limpieza de ángulos, control de spray y reacción. El nuevo ejercicio de mapa **Angle Clear** mide exposición total, amenazas solapadas y tiempo de limpieza con defensores en posiciones reales.
+
+### Corregido
+
+- Colisiones reconstruidas en los 13 mapas usando todo el volumen jugable. Hojas, tarjetas de hierba y hiedra ya no elevan ni bloquean al jugador; troncos, grava, mezclas estructurales con musgo, suelos de ladrillo, paredes de yeso, tejados y marcos de puertas siguen siendo sólidos, y los cascarones prototipo no visibles dejan de crear suelos o paredes fantasma. Se recuperan los suelos reportados de Abyss y Split, los suelos de ladrillo con hierba de Ascent y se sitúan el inicio/A Link de Fracture y A Stairs de Lotus sobre suelo visible alcanzable.
+- Deathmatch ya no reactiva nodos excluidos o inseguros cuando quedan menos de 40 candidatos seguros. Las auditorías de spawns locales y externas devuelven error ante inicios o puntos de ejercicio inválidos y paredes atravesables; la regeneración limpia y el recorte consciente de backups no pueden restaurar geometría descartada sin avisar.
 
 ## [2.15.1] - 2026-11-27
 

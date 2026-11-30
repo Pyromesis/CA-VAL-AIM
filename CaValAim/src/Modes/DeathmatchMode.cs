@@ -185,8 +185,8 @@ public sealed partial class DeathmatchMode : MapMode
               (playable == null ? " (no minimap mask)" : "");
         if (strict.Count >= 40) return strict.ToArray();
         if (loose.Count >= 40) { why += " → using standable (mask too small)"; return loose.ToArray(); }
-        why += " → using every nav node";
-        return Enumerable.Range(0, nav.Count).ToArray();
+        why += " → using every safe standable node";
+        return loose.ToArray();
     }
 
     int BotCount()

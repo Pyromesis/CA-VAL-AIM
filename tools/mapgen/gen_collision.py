@@ -31,10 +31,141 @@ import numpy as np
 # ---------------------------------------------------------------- glTF reading
 
 _COMP = {
-    5120: np.int8, 5121: np.uint8, 5122: np.int16,
-    5123: np.uint16, 5125: np.uint32, 5126: np.float32,
+    5120: np.int8,
+    5121: np.uint8,
+    5122: np.int16,
+    5123: np.uint16,
+    5125: np.uint32,
+    5126: np.float32,
 }
 _NCOMP = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
+
+# Match World/RealMap.cs: painted scenery and Fracture's obsolete SuperGrid shell are neither drawn nor solid.
+HIDDEN_LEVELS = {"canyon_apathnomid", "canyon_asidepath"}
+BACKDROP = re.compile(r"(vista|skybox|backdrop)", re.I)
+SKIP_MATERIAL_WORDS = (
+    "decal",
+    "graffiti",
+    "floater",
+    "papers",
+    "stain",
+    "sticker",
+    "poster",
+)
+
+
+def level_drawn(level):
+    if level.lower() in HIDDEN_LEVELS:
+        return False
+    return (
+        not BACKDROP.search(level) or os.environ.get("MAPGEN_INCLUDE_VISTA", "0") == "1"
+    )
+
+
+STRUCTURAL_MATERIAL_WORDS = frozenset(
+    (
+        "concrete",
+        "metal",
+        "rock",
+        "wood",
+        "stone",
+        "asphalt",
+        "trim",
+        "panel",
+        "dirt",
+        "dirtblend",
+        "gravel",
+        "ground",
+        "terrain",
+        "sand",
+        "street",
+        "floor",
+        "brick",
+        "plaster",
+        "tile",
+        "tiles",
+        "roof",
+        "door",
+        "wall",
+        "cement",
+    )
+)
+SOLID_PLANT_WORDS = frozenset(
+    (
+        "bark",
+        "trunk",
+        "planter",
+        "flowerpot",
+        "pot",
+        "mural",
+        "screen",
+        "sign",
+        "signs",
+        "signage",
+    )
+)
+FINISHED_FLOOR_WORDS = frozenset(("brick", "plaster", "tile", "tiles", "roof"))
+FOLIAGE_MATERIAL_WORDS = frozenset(
+    (
+        "tree",
+        "trees",
+        "foliage",
+        "plant",
+        "plants",
+        "leaf",
+        "leafs",
+        "leaves",
+        "vine",
+        "vines",
+        "ivy",
+        "grass",
+        "moss",
+        "bush",
+        "flower",
+        "flowers",
+        "petal",
+        "petals",
+        "cabbage",
+        "hedge",
+        "fern",
+        "palm",
+        "crop",
+        "crops",
+    )
+)
+
+
+def material_words(name):
+    """Whole material words, including CamelCase boundaries: DoubleAFrame must not match 'leaf'."""
+    spaced = re.sub(r"(?<=[A-Z])(?=[A-Z][a-z])", " ", name or "")
+    spaced = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", " ", spaced)
+    return frozenset(re.findall(r"[a-z]+", spaced.lower()))
+
+
+def finished_floor_material(name):
+    """Manufactured floor surfaces are not hidden natural terrain during raised-floor sealing."""
+    return bool(material_words(name) & FINISHED_FLOOR_WORDS)
+
+
+def foliage_material(name):
+    """Leaf/card surfaces only; structural blends and solid plant parts remain collidable."""
+    words = material_words(name)
+    if words & SOLID_PLANT_WORDS:
+        return False
+    if words & STRUCTURAL_MATERIAL_WORDS and words & frozenset(
+        ("moss", "grass", "overgrowth")
+    ):
+        return False
+    return bool(words & FOLIAGE_MATERIAL_WORDS)
+
+
+def collision_material(name):
+    n = (name or "").lower()
+    return (
+        "envcollision" not in n
+        and not any(w in n for w in SKIP_MATERIAL_WORDS)
+        and not foliage_material(name)
+    )
 
 
 def read_glb(path):
@@ -62,10 +193,16 @@ def accessor(js, index):
     stride = bv.get("byteStride") or itemsize * n
     blob = js["_bin"]
     if stride == itemsize * n:
-        arr = np.frombuffer(blob, dtype=dt, count=count * n, offset=off).reshape(count, n)
+        arr = np.frombuffer(blob, dtype=dt, count=count * n, offset=off).reshape(
+            count, n
+        )
     else:
-        raw = np.frombuffer(blob, dtype=np.uint8, count=(count - 1) * stride + itemsize * n, offset=off)
-        arr = np.lib.stride_tricks.as_strided(raw, shape=(count, n), strides=(stride, itemsize)).copy()
+        raw = np.frombuffer(
+            blob, dtype=np.uint8, count=(count - 1) * stride + itemsize * n, offset=off
+        )
+        arr = np.lib.stride_tricks.as_strided(
+            raw, shape=(count, n), strides=(stride, itemsize)
+        ).copy()
         arr = np.ascontiguousarray(arr).view(dt).reshape(count, n)
     return arr
 
@@ -77,20 +214,24 @@ def node_matrix(n):
     t = np.array(n.get("translation", [0, 0, 0]), dtype=np.float64)
     s = np.array(n.get("scale", [1, 1, 1]), dtype=np.float64)
     x, y, z, w = n.get("rotation", [0, 0, 0, 1])
-    rot = np.array([
-        [1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
-        [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
-        [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)],
-    ], dtype=np.float64)
+    rot = np.array(
+        [
+            [1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
+            [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+            [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)],
+        ],
+        dtype=np.float64,
+    )
     m = np.eye(4)
     m[:3, :3] = rot * s[None, :]
     m[:3, 3] = t
     return m
 
 
-def world_triangles(js):
-    """Yield (positions (N,3), indices (M,3)) in glTF world space for one file."""
+def world_triangles(js, material_filter=None, with_names=False):
+    """Yield positions/indices in glTF world space, with optional material names and filtering."""
     nodes = js.get("nodes", [])
+    mats = js.get("materials", [])
     parent = {}
     for i, n in enumerate(nodes):
         for c in n.get("children", []):
@@ -105,6 +246,14 @@ def world_triangles(js):
             m = node_matrix(nodes[p]) @ m
             p = parent.get(p)
         for prim in js["meshes"][n["mesh"]].get("primitives", []):
+            mi = prim.get("material")
+            name = (
+                mats[mi].get("name", "")
+                if mi is not None and 0 <= mi < len(mats)
+                else ""
+            )
+            if material_filter is not None and not material_filter(name):
+                continue
             pos_i = prim.get("attributes", {}).get("POSITION")
             if pos_i is None:
                 continue
@@ -119,7 +268,7 @@ def world_triangles(js):
             if len(idx) < 3:
                 continue
             tris = idx[: len(idx) // 3 * 3].reshape(-1, 3)
-            out.append((pos, tris))
+            out.append((pos, tris, name) if with_names else (pos, tris))
     return out
 
 
@@ -128,22 +277,47 @@ def map_levels(folder):
     mp = os.path.join(folder, "manifest.json")
     if os.path.exists(mp):
         man = json.load(open(mp))
-        return man["levels"], (man.get("origin_x", 0.0), man.get("origin_y", 0.0), man.get("origin_z", 0.0)), man
-    ascent = ["Ascent_Art_A", "Ascent_Art_AtkPathA", "Ascent_Art_Atk",
-              "Ascent_Art_APathMid", "Ascent_Art_DefPathA", "Ascent_Art_Def"]
+        return (
+            man["levels"],
+            (
+                man.get("origin_x", 0.0),
+                man.get("origin_y", 0.0),
+                man.get("origin_z", 0.0),
+            ),
+            man,
+        )
+    ascent = [
+        "Ascent_Art_A",
+        "Ascent_Art_AtkPathA",
+        "Ascent_Art_Atk",
+        "Ascent_Art_APathMid",
+        "Ascent_Art_DefPathA",
+        "Ascent_Art_Def",
+    ]
     return ascent, (50.0, -3.8, 61.0), None
 
 
 # ---------------------------------------------------------------- rasterising
 
+
 class Grid:
     def __init__(self, cell, clip=None):
         self.cell = cell
-        self.clip = clip                 # (minx, miny, minz, maxx, maxy, maxz) or None
-        self.floors = defaultdict(set)   # (i,j) -> {quantised y}
-        self.walls = defaultdict(list)   # (i,j) -> [(y0, y1)]
-        self.flat = defaultdict(set)     # (i,j) -> {y} of near-horizontal up-facing art (real floors, n.y >= 0.95)
-        self.ceilings = defaultdict(set) # (i,j) -> {y} of down-facing art (ceilings, undersides)
+        self.clip = clip  # (minx, miny, minz, maxx, maxy, maxz) or None
+        self.floors = defaultdict(set)  # (i,j) -> {quantised y}
+        self.walls = defaultdict(list)  # (i,j) -> [(y0, y1)]
+        # (i,j) -> {y: 16-bit coverage mask}. Four by four subcells per collision cell
+        # distinguish an exposed lower-floor edge from ground fully hidden by a raised floor.
+        self.flat = defaultdict(dict)
+        self.flat_candidates = defaultdict(
+            set
+        )  # original coarse heights; fine coverage cannot create new seals
+        self.protected_floors = defaultdict(
+            set
+        )  # finished manufactured surfaces, never hidden natural terrain
+        self.ceilings = defaultdict(
+            set
+        )  # (i,j) -> {y} of down-facing art (ceilings, undersides)
 
     def inside(self, x, y, z):
         c = self.clip
@@ -151,16 +325,16 @@ class Grid:
             return True
         return c[0] <= x <= c[3] and c[1] <= y <= c[4] and c[2] <= z <= c[5]
 
-    def add_floor(self, i, j, y):
+    def add_floor(self, i, j, y, protected=False):
         if self.clip is not None:
             cx = (i + 0.5) * self.cell
             cz = (j + 0.5) * self.cell
             if not self.inside(cx, y, cz):
                 return
-        self.floors[(i, j)].add(round(y / 0.05) * 0.05)
-
-    def add_flat(self, i, j, y):
-        self.flat[(i, j)].add(round(y / 0.05) * 0.05)
+        height = round(y / 0.05) * 0.05
+        self.floors[(i, j)].add(height)
+        if protected:
+            self.protected_floors[(i, j)].add(height)
 
     def add_ceiling(self, i, j, y):
         self.ceilings[(i, j)].add(round(y / 0.05) * 0.05)
@@ -181,11 +355,15 @@ class Grid:
 
 
 def _lattice(grid, v0, v1, v2, area):
-    """(i, j, y) samples of a triangle's XZ projection on a 0.75-cell lattice (huge triangles are split)."""
+    """(i, j, y) samples of a triangle's XZ projection on a 0.75-cell lattice."""
     cell = grid.cell
     s = cell * 0.75
-    xs = np.arange(math.floor(min(v0[0], v1[0], v2[0]) / s) * s, max(v0[0], v1[0], v2[0]) + s, s)
-    zs = np.arange(math.floor(min(v0[2], v1[2], v2[2]) / s) * s, max(v0[2], v1[2], v2[2]) + s, s)
+    xs = np.arange(
+        math.floor(min(v0[0], v1[0], v2[0]) / s) * s, max(v0[0], v1[0], v2[0]) + s, s
+    )
+    zs = np.arange(
+        math.floor(min(v0[2], v1[2], v2[2]) / s) * s, max(v0[2], v1[2], v2[2]) + s, s
+    )
     if len(xs) == 0 or len(zs) == 0:
         return []
     if len(xs) * len(zs) > 40000:
@@ -197,7 +375,12 @@ def _lattice(grid, v0, v1, v2, area):
         m12 = (v1 + v2) * 0.5
         m20 = (v2 + v0) * 0.5
         out = []
-        for a, b, c in ((v0, m01, m20), (m01, v1, m12), (m20, m12, v2), (m01, m12, m20)):
+        for a, b, c in (
+            (v0, m01, m20),
+            (m01, v1, m12),
+            (m20, m12, v2),
+            (m01, m12, m20),
+        ):
             out.extend(_lattice(grid, a, b, c, area / 4.0))
         return out
     gx, gz = np.meshgrid(xs, zs)
@@ -217,7 +400,65 @@ def _lattice(grid, v0, v1, v2, area):
     return list(zip(ii.tolist(), jj.tolist(), y.tolist()))
 
 
-def rasterise(grid, v0, v1, v2):
+def cover_flat(grid, v0, v1, v2, area):
+    """Record 4x4 XZ coverage per cell/height for precise hidden-floor sealing."""
+    cell = grid.cell
+    fine = cell / 4
+    fx0 = math.floor(min(v0[0], v1[0], v2[0]) / fine)
+    fx1 = math.floor(max(v0[0], v1[0], v2[0]) / fine)
+    fz0 = math.floor(min(v0[2], v1[2], v2[2]) / fine)
+    fz1 = math.floor(max(v0[2], v1[2], v2[2]) / fine)
+    nx, nz = fx1 - fx0 + 1, fz1 - fz0 + 1
+    if nx <= 0 or nz <= 0:
+        return
+    if nx * nz > 40000:
+        if area <= 4.0:
+            return
+        m01 = (v0 + v1) * 0.5
+        m12 = (v1 + v2) * 0.5
+        m20 = (v2 + v0) * 0.5
+        for a, b, c in (
+            (v0, m01, m20),
+            (m01, v1, m12),
+            (m20, m12, v2),
+            (m01, m12, m20),
+        ):
+            cover_flat(grid, a, b, c, area / 4.0)
+        return
+
+    xs = (np.arange(fx0, fx1 + 1) + 0.5) * fine
+    zs = (np.arange(fz0, fz1 + 1) + 0.5) * fine
+    gx, gz = np.meshgrid(xs, zs)
+    px, pz = gx.ravel(), gz.ravel()
+    d = (v1[2] - v2[2]) * (v0[0] - v2[0]) + (v2[0] - v1[0]) * (v0[2] - v2[2])
+    if abs(d) < 1e-9:
+        return
+    w0 = ((v1[2] - v2[2]) * (px - v2[0]) + (v2[0] - v1[0]) * (pz - v2[2])) / d
+    w1 = ((v2[2] - v0[2]) * (px - v2[0]) + (v0[0] - v2[0]) * (pz - v2[2])) / d
+    w2 = 1.0 - w0 - w1
+    inside = (w0 >= -1e-6) & (w1 >= -1e-6) & (w2 >= -1e-6)
+    if not inside.any():
+        return
+    px, pz = px[inside], pz[inside]
+    y = w0[inside] * v0[1] + w1[inside] * v1[1] + w2[inside] * v2[1]
+    ii = np.floor(px / cell).astype(np.int64)
+    jj = np.floor(pz / cell).astype(np.int64)
+    sx = np.floor(px / fine).astype(np.int64) - ii * 4
+    sz = np.floor(pz / fine).astype(np.int64) - jj * 4
+    bits = np.left_shift(np.int64(1), sx + sz * 4)
+    keys = np.empty(len(y), dtype=[("i", "<i8"), ("j", "<i8"), ("q", "<i8")])
+    keys["i"], keys["j"] = ii, jj
+    keys["q"] = np.rint(y / 0.05).astype(np.int64)
+    unique, inverse = np.unique(keys, return_inverse=True)
+    masks = np.zeros(len(unique), dtype=np.int64)
+    np.bitwise_or.at(masks, inverse, bits)
+    for rec, mask in zip(unique, masks):
+        heights = grid.flat[(int(rec["i"]), int(rec["j"]))]
+        height = round(int(rec["q"]) * 0.05, 2)
+        heights[height] = heights.get(height, 0) | int(mask)
+
+
+def rasterise(grid, v0, v1, v2, protect_floor=False):
     cell = grid.cell
     n = np.cross(v1 - v0, v2 - v0)
     ln = np.linalg.norm(n)
@@ -241,9 +482,11 @@ def rasterise(grid, v0, v1, v2):
         # walkable surface: sample the XZ projection on a lattice
         flat = n[1] >= 0.95
         for a, b, yy in _lattice(grid, v0, v1, v2, area):
-            grid.add_floor(a, b, yy)
+            grid.add_floor(a, b, yy, protected=protect_floor)
             if flat:
-                grid.add_flat(a, b, yy)
+                grid.flat_candidates[(a, b)].add(round(yy / 0.05) * 0.05)
+        if flat:
+            cover_flat(grid, v0, v1, v2, area)
         return
     if n[1] <= -0.35:
         # down-facing (a ceiling or the underside of a floor): no collision of its own, but it tells
@@ -270,17 +513,18 @@ def rasterise(grid, v0, v1, v2):
             jj = np.floor(seg[:, 1] / cell).astype(np.int64)
             for x, z in zip(ii.tolist(), jj.tolist()):
                 seen.add((x, z))
-        for (x, z) in seen:
+        for x, z in seen:
             grid.add_wall(x, z, y0, y1)
 
 
 # ---------------------------------------------------------------- meshing out
 
+
 def greedy_rects(cells):
     """Merge a set of (i,j) cells into maximal axis-aligned rectangles."""
     remaining = set(cells)
     rects = []
-    for (i, j) in sorted(remaining):
+    for i, j in sorted(remaining):
         if (i, j) not in remaining:
             continue
         # grow +i
@@ -314,13 +558,19 @@ def merged_intervals(intervals):
 def _bucket(boxes, size=2.0):
     b = defaultdict(list)
     for bx in boxes:
-        for i in range(int(math.floor(bx[0] / size)), int(math.floor(bx[3] / size)) + 1):
-            for j in range(int(math.floor(bx[2] / size)), int(math.floor(bx[5] / size)) + 1):
+        for i in range(
+            int(math.floor(bx[0] / size)), int(math.floor(bx[3] / size)) + 1
+        ):
+            for j in range(
+                int(math.floor(bx[2] / size)), int(math.floor(bx[5] / size)) + 1
+            ):
                 b[(i, j)].append(bx)
     return b
 
 
-def merge_with_existing(new_boxes, old_boxes, floor_tol=0.35, wall_overlap=0.4, gap_only=True):
+def merge_with_existing(
+    new_boxes, old_boxes, floor_tol=0.35, wall_overlap=0.4, gap_only=True
+):
     """Keep the hand-tuned old collision and add only what it is missing.
 
     The shipped files have good walls where they have anything at all, but whole areas
@@ -336,11 +586,15 @@ def merge_with_existing(new_boxes, old_boxes, floor_tol=0.35, wall_overlap=0.4, 
         cz = (bx[2] + bx[5]) * 0.5
         cell = (int(math.floor(cx / 2.0)), int(math.floor(cz / 2.0)))
         near = buckets.get(cell, ())
-        thin = (bx[4] - bx[1]) < 0.45            # floor slab
+        thin = (bx[4] - bx[1]) < 0.45  # floor slab
         if thin:
             covered = False
             for o in near:
-                if o[0] <= cx <= o[3] and o[2] <= cz <= o[5] and abs(o[4] - bx[4]) <= floor_tol:
+                if (
+                    o[0] <= cx <= o[3]
+                    and o[2] <= cz <= o[5]
+                    and abs(o[4] - bx[4]) <= floor_tol
+                ):
                     covered = True
                     break
             if covered:
@@ -373,7 +627,7 @@ def merge_with_existing(new_boxes, old_boxes, floor_tol=0.35, wall_overlap=0.4, 
     return kept
 
 
-HIDE_MAX = 4.0      # a raised floor up to this high over hidden ground is sealed (Bind's Hookah: 2.1-3.5 m)
+HIDE_MAX = 4.0  # a raised floor up to this high over hidden ground is sealed (Bind's Hookah: 2.1-3.5 m)
 
 
 def seal_hidden_floors(grid):
@@ -382,14 +636,15 @@ def seal_hidden_floors(grid):
     The extracted art keeps the terrain under raised floors (Bind: the alley ground continues 2-3.5 m
     under Hookah's floor). Its up-facing triangles became walkable slabs, the raised floor above is
     single-sided, so the player could walk (and was spawned) under the map, seeing the floor from below.
-    A floor sample is hidden when a near-horizontal art floor (n.y >= 0.95) lies 0.6..HIDE_MAX m above it
-    in the same cell with no down-facing art (a ceiling) in between: a real room under a floor always has
-    its ceiling modelled. The hidden sample is dropped and the gap becomes one solid box per merged
+    A floor sample is hidden when a near-horizontal art floor (n.y >= 0.95) lies 0.6..HIDE_MAX m above it,
+    covers every 1/4-cell XZ sample and has no down-facing art (a ceiling) in between: exposed lower-floor
+    edges stay walkable, and finished brick/plaster/tile/roof surfaces are never mistaken for hidden terrain.
+    The hidden sample is dropped and the gap becomes one solid box per merged
     rectangle (bottom at the hidden ground, top 0.35 m under the raised floor's surface), which also walls
     off the crawl space from the open ground around it. Returns the fill boxes.
     """
     c = grid.cell
-    hidden = defaultdict(set)   # (low_key, up_key) -> cells
+    hidden = defaultdict(set)  # (low_key, up_key) -> cells
     removed = 0
     for cell, ys in list(grid.floors.items()):
         flat = grid.flat.get(cell)
@@ -397,12 +652,21 @@ def seal_hidden_floors(grid):
             continue
         ceil = grid.ceilings.get(cell, ())
         drop = []
+        flat_heights = grid.flat_candidates.get(cell, ())
         for y in ys:
-            ups = [u for u in flat if y + 0.6 < u <= y + HIDE_MAX]
+            if y in grid.protected_floors.get(cell, ()):
+                continue
+            ups = [u for u in flat_heights if y + 0.6 < u <= y + HIDE_MAX]
             if not ups:
                 continue
             up = min(ups)
             if any(y + 0.05 < cy < up - 0.05 for cy in ceil):
+                continue
+            lower_cover = flat.get(y, 0)
+            upper_cover = flat.get(up, 0)
+            # At the edge of a raised floor, one cell can contain both covered and exposed lower
+            # subcells. Keep that cell's lower slab unless every 1/4-cell sample is actually covered.
+            if lower_cover & ~upper_cover:
                 continue
             drop.append(y)
             hidden[(round(y / 0.25) * 0.25, round(up / 0.25) * 0.25)].add(cell)
@@ -411,9 +675,17 @@ def seal_hidden_floors(grid):
             removed += 1
     fills = []
     for (lo, up), cells in hidden.items():
-        for (i, j, w, d) in greedy_rects(cells):
-            fills.append([round(i * c, 3), round(lo - 0.3, 3), round(j * c, 3),
-                          round((i + w) * c, 3), round(up - 0.35, 3), round((j + d) * c, 3)])
+        for i, j, w, d in greedy_rects(cells):
+            fills.append(
+                [
+                    round(i * c, 3),
+                    round(lo - 0.3, 3),
+                    round(j * c, 3),
+                    round((i + w) * c, 3),
+                    round(up - 0.35, 3),
+                    round((j + d) * c, 3),
+                ]
+            )
     if os.environ.get("MAPGEN_DEBUG") or removed:
         print(f"    hidden floors sealed: {removed} samples -> {len(fills)} fill boxes")
     return fills
@@ -429,7 +701,11 @@ def build_boxes(grid):
     c = grid.cell
     thick = 0.3
     boxes = []
-    fills = seal_hidden_floors(grid) if os.environ.get("MAPGEN_SEAL_HIDDEN", "1") != "0" else []
+    fills = (
+        seal_hidden_floors(grid)
+        if os.environ.get("MAPGEN_SEAL_HIDDEN", "1") != "0"
+        else []
+    )
 
     # --- floors: group cells by surface height (0.25 m) and merge in XZ
     qy = 0.25
@@ -442,9 +718,17 @@ def build_boxes(grid):
             heights.setdefault(key, y)
     for key, cells in by_height.items():
         top = heights[key]
-        for (i, j, w, d) in greedy_rects(cells):
-            boxes.append([round(i * c, 3), round(top - thick, 3), round(j * c, 3),
-                          round((i + w) * c, 3), round(top, 3), round((j + d) * c, 3)])
+        for i, j, w, d in greedy_rects(cells):
+            boxes.append(
+                [
+                    round(i * c, 3),
+                    round(top - thick, 3),
+                    round(j * c, 3),
+                    round((i + w) * c, 3),
+                    round(top, 3),
+                    round((j + d) * c, 3),
+                ]
+            )
     n_floor = len(boxes)
     boxes.extend(fills)
 
@@ -453,20 +737,20 @@ def build_boxes(grid):
         return boxes
     solid = set()
     for (i, j), ivs in grid.walls.items():
-        for (a, b) in merged_intervals(ivs):
+        for a, b in merged_intervals(ivs):
             k0 = int(math.floor(a / c))
             k1 = max(k0, int(math.ceil(b / c)) - 1)
             for k in range(k0, k1 + 1):
                 solid.add((i, j, k))
 
     layers = defaultdict(set)
-    for (i, j, k) in solid:
+    for i, j, k in solid:
         layers[k].add((i, j))
     slices = {k: greedy_rects(cells) for k, cells in layers.items()}
 
-    done = set()   # (cell, k) already inside an emitted box
+    done = set()  # (cell, k) already inside an emitted box
     for k in sorted(slices):
-        for (i, j, w, d) in slices[k]:
+        for i, j, w, d in slices[k]:
             cells = [(a, b) for a in range(i, i + w) for b in range(j, j + d)]
             # Only a fully covered rectangle is redundant. Skipping it when just its corner was done
             # used to delete every other voxel in the rectangle (real wall segments in Split and Pearl).
@@ -490,14 +774,26 @@ def build_boxes(grid):
                 i0, i1 = (i + w * 0.5) * c - 0.06, (i + w * 0.5) * c + 0.06
             if j1 - j0 < 0.12:
                 j0, j1 = (j + d * 0.5) * c - 0.06, (j + d * 0.5) * c + 0.06
-            boxes.append([round(i0, 3), round(k * c, 3), round(j0, 3),
-                          round(i1, 3), round((k + h) * c, 3), round(j1, 3)])
+            boxes.append(
+                [
+                    round(i0, 3),
+                    round(k * c, 3),
+                    round(j0, 3),
+                    round(i1, 3),
+                    round((k + h) * c, 3),
+                    round(j1, 3),
+                ]
+            )
     if os.environ.get("MAPGEN_DEBUG"):
-        print(f"    floors={n_floor} walls={len(boxes) - n_floor} height_levels={len(by_height)} wall_layers={len(slices)}")
+        print(
+            f"    floors={n_floor} walls={len(boxes) - n_floor} height_levels={len(by_height)} wall_layers={len(slices)}"
+        )
     return boxes
 
 
-SPOT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "CaValAim", "src", "Maps")
+SPOT_DIR = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "..", "..", "CaValAim", "src", "Maps"
+)
 _V = re.compile(r"V\(\s*(-?[\d.]+)f?\s*,\s*(-?[\d.]+)f?\s*,\s*(-?[\d.]+)f?\s*\)")
 
 
@@ -526,29 +822,49 @@ def spot_bounds(folder_key, pad_xz=50.0, pad_up=14.0, pad_down=10.0):
         xs = [p[0] for p in pts]
         ys = [p[1] for p in pts]
         zs = [p[2] for p in pts]
-        return (min(xs) - pad_xz, min(ys) - pad_down, min(zs) - pad_xz,
-                max(xs) + pad_xz, max(ys) + pad_up, max(zs) + pad_xz)
+        return (
+            min(xs) - pad_xz,
+            min(ys) - pad_down,
+            min(zs) - pad_xz,
+            max(xs) + pad_xz,
+            max(ys) + pad_up,
+            max(zs) + pad_xz,
+        )
     return None
+
+
+def clip_for(man, folder_key):
+    """Explicit environment override, then the full manifest volume, then legacy one-drill bounds."""
+    if os.environ.get("MAPGEN_CLIP") is not None:
+        return spot_bounds(folder_key)
+    if man is not None:
+        clip = man.get("clip")
+        if (
+            isinstance(clip, (list, tuple))
+            and len(clip) == 6
+            and all(isinstance(v, (int, float)) and math.isfinite(v) for v in clip)
+        ):
+            return tuple(float(v) for v in clip)
+    return spot_bounds(folder_key)
 
 
 def generate(folder, cell=0.5, verbose=True):
     levels, origin, man = map_levels(folder)
     ox, oy, oz = origin
     key = os.path.basename(os.path.normpath(folder)).lower()
-    clip = spot_bounds(key)
+    clip = clip_for(man, key)
     grid = Grid(cell, clip)
     if verbose:
-        print(f"    clip={None if clip is None else [round(v,1) for v in clip]}")
+        print(f"    clip={None if clip is None else [round(v, 1) for v in clip]}")
     tris = 0
     for level in levels:
-        # Vista / Skybox levels are mostly painted backdrops hundreds of metres
-        # outside the playable map.  The clip already drops those, but some maps
-        # (Bind) also keep real walkable ramps in the Vista level, so allow it to be
-        # included explicitly instead of discarding the whole level.
-        if (re.search(r"(Vista|Skybox|Backdrop)", level, re.I)
-                and os.environ.get("MAPGEN_INCLUDE_VISTA", "0") != "1"):
+        # Vista / Skybox levels are mostly painted backdrops hundreds of metres outside the playable map.
+        # Fracture's two prototype shells are always excluded because RealMap never draws them. A Vista level
+        # can still be included explicitly when it contains real walkable ramps (Bind); every pipeline stage
+        # uses this same level_drawn decision.
+        if not level_drawn(level):
             if verbose:
-                print(f"    skip backdrop: {level}")
+                print(f"    skip nonvisual level: {level}")
             continue
         path = os.path.join(folder, level + ".glb")
         if not os.path.exists(path) or os.path.getsize(path) < 1024:
@@ -556,16 +872,17 @@ def generate(folder, cell=0.5, verbose=True):
                 print(f"    skip missing/empty level: {level}")
             continue
         js = read_glb(path)
-        parts = world_triangles(js)
-        for pos, tri in parts:
-            w = pos[tri]                      # (M,3,3)
+        parts = world_triangles(js, collision_material, with_names=True)
+        for pos, tri, material in parts:
+            w = pos[tri]  # (M,3,3)
             # final frame: (x, z, -y) + origin
             f = np.empty_like(w)
             f[:, :, 0] = w[:, :, 2] + ox
             f[:, :, 1] = w[:, :, 1] + oy
             f[:, :, 2] = -w[:, :, 0] + oz
+            protect_floor = finished_floor_material(material)
             for t in f:
-                rasterise(grid, t[0], t[1], t[2])
+                rasterise(grid, t[0], t[1], t[2], protect_floor=protect_floor)
             tris += len(tri)
         if verbose:
             print(f"    {level}: {len(tri)} tris")
@@ -575,8 +892,14 @@ def generate(folder, cell=0.5, verbose=True):
 
 
 def main(argv):
-    base = argv[1] if len(argv) > 1 else r"C:\Users\berna\AppData\Local\Programs\CA-VAL-AIM\maps"
-    names = argv[2:] or sorted(d for d in os.listdir(base) if os.path.isdir(os.path.join(base, d)))
+    base = (
+        argv[1]
+        if len(argv) > 1
+        else r"C:\Users\berna\AppData\Local\Programs\CA-VAL-AIM\maps"
+    )
+    names = argv[2:] or sorted(
+        d for d in os.listdir(base) if os.path.isdir(os.path.join(base, d))
+    )
     for name in names:
         folder = os.path.join(base, name)
         if not os.path.exists(os.path.join(folder, "collision.json")):
@@ -586,10 +909,19 @@ def main(argv):
         out = os.path.join(folder, "collision.json")
         if os.path.exists(out) and not os.path.exists(out + ".orig"):
             os.replace(out, out + ".orig")
-        if os.path.exists(out + ".orig") and not os.environ.get("MAPGEN_FRESH"):
-            old = json.load(open(out + ".orig"))["boxes"]
+        # Fresh output is the safe default: merging old boxes would resurrect foliage and phantom geometry
+        # removed by a newer classifier. MAPGEN_MERGE_EXISTING=1 is an explicit additive-only migration.
+        merge_existing = (
+            os.environ.get("MAPGEN_MERGE_EXISTING") == "1"
+            and os.environ.get("MAPGEN_FRESH") != "1"
+        )
+        if os.path.exists(out + ".orig") and merge_existing:
+            with open(out + ".orig") as fh:
+                old = json.load(fh)["boxes"]
             added = merge_with_existing(boxes, old)
-            print(f"    {len(old)} existing + {len(added)} added / {len(boxes)} generated")
+            print(
+                f"    {len(old)} existing + {len(added)} added / {len(boxes)} generated"
+            )
             boxes = old + added
         with open(out, "w") as f:
             json.dump({"boxes": boxes}, f, separators=(",", ":"))
@@ -598,4 +930,3 @@ def main(argv):
 
 if __name__ == "__main__":
     main(sys.argv)
-

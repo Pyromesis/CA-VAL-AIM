@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Godot;
 using CaValAim.Core;
 using CaValAim.Game;
@@ -158,6 +159,8 @@ static class GameplayChecks
             && Academy.Find("mental") != null, "academy includes scenario selection, hands, warm-up and mental preparation");
         Check(Academy.Find("hands")!.PreparationGuideId == "hands" && Academy.Find("mental")!.PreparationGuideId == "mind"
             && Academy.Find("warmup")!.PreparationGuideId == "full", "academy lessons open their matching guided preparation");
+        Check(new UI.AcademyScreen("PLACEMENT").SelectedId == "placement",
+            "academy: direct lesson ids remain case-insensitive");
         Check(Academy.Find("tension")!.StepsEn.Any(s => s.Contains("Palm", StringComparison.Ordinal)
                 && s.Contains("Claw", StringComparison.Ordinal) && s.Contains("Fingertip", StringComparison.Ordinal)),
             "grip lesson explains palm, claw and fingertip without declaring a universal winner");
@@ -230,6 +233,228 @@ static class GameplayChecks
         statefulLink._Process(1);
         Check(statefulLink.IsProcessing(), "performance: stateful links keep processing");
         statefulLink.QueueFree();
+
+        Check(!World.GltfStrip.IsFoliageMaterial("Concrete_M3_StreetSidewalksDark_MI"),
+            "maps: street materials are not foliage");
+        Check(!World.GltfStrip.IsFoliageMaterial("TreeBark_M1_Striation_MI")
+            && !World.GltfStrip.IsFoliageMaterial("Rock_M1_BasaltGrassD_BlendB_MI")
+            && !World.GltfStrip.IsFoliageMaterial("Concrete_M7_GrassMossBlend_MI")
+            && !World.GltfStrip.IsFoliageMaterial("Jam_M0_GravelGrass_MI")
+            && !World.GltfStrip.IsFoliageMaterial("Brick_M13_ArcSmallTilesGrass_MI")
+            && !World.GltfStrip.IsFoliageMaterial("Brick_M6_HerringBoneGrass_MI")
+            && !World.GltfStrip.IsFoliageMaterial("Plaster_M6_TempleWall_OrangeBlendMoss_Dark_MI")
+            && !World.GltfStrip.IsFoliageMaterial("Roof_M0_TraditionalTileToMoss_MI_V5_MRA1")
+            && !World.GltfStrip.IsFoliageMaterial("Door_1_M0_VillageDoubleAFrame_MI")
+            && !World.GltfStrip.IsFoliageMaterial("Grass_M0_DirtblendDarkPitt_MI")
+            && !World.GltfStrip.IsFoliageMaterial("Moss_M0_MossToRock_MI")
+            && !World.GltfStrip.IsFoliageMaterial("Tree_1_M0_VistaTreeTrunkA_MI")
+            && !World.GltfStrip.IsFoliageMaterial("Signs_1_M0_PlantsLabA_MI"),
+            "maps: trunks and structural moss blends are not foliage");
+        Check(World.GltfStrip.IsFoliageMaterial("Grass_M0_Cards_MI")
+            && World.GltfStrip.IsFoliageMaterial("Tree_3_M1_Conifer_MI")
+            && World.GltfStrip.IsFoliageMaterial("Foliage_9_M0_Ivy_MI")
+            && World.GltfStrip.IsFoliageMaterial("RangeGrass_4_Small_MI")
+            && World.GltfStrip.IsFoliageMaterial("RangeFoliage_1_M0_VegetationLeaves_MI")
+            && World.GltfStrip.IsFoliageMaterial("MI_Infinity_GlowingLeaves")
+            && World.GltfStrip.IsFoliageMaterial("LotusProps_0_M0_LotusFlowerDecorLargeA_MI")
+            && World.GltfStrip.IsFoliageMaterial("Vegetation_0_M0_TreePalmA_MI")
+            && World.GltfStrip.IsFoliageMaterial("Garden_0_M0_PlantPotted_MI")
+            && World.GltfStrip.IsFoliageMaterial("Sack_0_M0_TeaLeaves_MI")
+            && World.GltfStrip.IsFoliageMaterial("VinesTech_0_M0_CablesLeafs_MI"),
+            "maps: leaves, grass and ivy keep their foliage material");
+        void RealFloor(Maps.MapSpot spot, Vector3 point, float expected, float step = 1.0f)
+        {
+            if (World.MapAssets.Find(spot.RealMapFolder + "/collision.json") == null) return;
+            float ground = Collision.Ground(point, spot.Solid, step);
+            Check(float.IsFinite(ground) && Mathf.Abs(ground - expected) < 0.35f,
+                $"maps: {spot.Key} keeps visible floor at {point} (ground {ground:0.00}, expected {expected:0.00})");
+        }
+        RealFloor(Maps.MapSpots.Abyss, new Vector3(-25.25f, 0, 66.08f), 0f);
+        RealFloor(Maps.MapSpots.Abyss, new Vector3(-8.75f, -1, 66.08f), -1f);
+        RealFloor(Maps.MapSpots.Split, new Vector3(-7.75f, 4, 66.25f), 4f);
+        RealFloor(Maps.MapSpots.Split, new Vector3(9.75f, 8, 66.25f), 7.95f);
+        RealFloor(Maps.MapSpots.Ascent, new Vector3(52.279f, -.8f, 37.217f), -.8f, .05f);
+        RealFloor(Maps.MapSpots.Ascent, new Vector3(22.894f, -1.8f, 57.716f), -1.8f, .05f);
+        RealFloor(Maps.MapSpots.Fracture, Maps.MapSpots.Fracture.StartFeet, .05f);
+        RealFloor(Maps.MapSpots.Fracture, new Vector3(-21.7f, .9f, -4.2f), .9f);
+        RealFloor(Maps.MapSpots.Lotus, new Vector3(-18.9f, 0, 1.05f), 0f);
+        Check(Collision.Blocked(new Vector3(9.783f, 3.027f, 5.864f), new Vector3(10.483f, 3.027f, 5.864f), Maps.MapSpots.Lotus.Solid),
+            "maps: lotus visible plaster wall remains solid");
+        Check(Collision.Blocked(new Vector3(62.318f, .302f, 40.995f), new Vector3(62.318f, .302f, 40.295f), Maps.MapSpots.Corrode.Solid),
+            "maps: corrode visible DoubleAFrame door frame remains solid");
+        if (World.MapAssets.Find("maps/abyss/collision.json") != null)
+            Check(Collision.Ground(new Vector3(42.25f, 2.15f, 13), Maps.MapSpots.Abyss.Solid) < 2.0f,
+                "maps: abyss tree canopy does not lift the player to 2.50 m");
+        Check(Maps.MapSpots.Fracture.Enemies.Single(e => e.Name == "A Link").Feet.DistanceTo(new Vector3(-21.7f, 0.9f, -4.2f)) < 0.01f,
+            "maps: fracture A Link uses reachable visible floor instead of an isolated platform");
+        Check(Maps.MapSpots.Fracture.StartFeet.DistanceTo(new Vector3(3.75f, 0.05f, 18.25f)) < 0.01f,
+            "maps: fracture starts on open floor instead of the crate top");
+        Check(Maps.MapSpots.Lotus.Enemies.Single(e => e.Name == "A Stairs").Feet.DistanceTo(new Vector3(-18.9f, 0, 1.05f)) < 0.01f,
+            "maps: lotus A Stairs uses reachable gravel floor");
+        var unsafeAuditMap = new Maps.MapSpot
+        {
+            Key = "spawn-audit-selftest", Map = "Test", Name = "Unsafe start", Drill = "", StartFeet = new Vector3(100, 50, 100),
+            Choke = Vector3.Zero, Palette = Maps.MapSpots.Ascent.Palette,
+            Boxes = new[] { new Maps.BoxDef(new Vector3(-2, -.3f, -2), new Vector3(2, 0, 2), Maps.Surf.Floor) },
+            Enemies = Array.Empty<Maps.EnemySpot>(), Flashes = Array.Empty<Maps.FlashSpot>(),
+        };
+        string unsafeAuditFile = ProjectSettings.GlobalizePath("res://../.tmp-selftest/spawn-audit-exit.json");
+        int unsafeAuditCode = Maps.SpawnAudit.Run(unsafeAuditFile, null, new[] { unsafeAuditMap });
+        Check(unsafeAuditCode != 0, "maps: spawn audit returns failure for an unsafe start");
+
+        var exposure = new Modes.AngleExposureTracker();
+        exposure.Add(0, 0.1f);
+        exposure.Add(1, 0.1f);
+        exposure.Add(2, 0.1f);
+        exposure.Add(2, 0.1f);
+        exposure.Add(1, 0.1f);
+        Check(exposure.MaxSimultaneous == 2 && Mathf.Abs(exposure.Seconds - 0.4f) < 0.001f
+            && Mathf.Abs(exposure.OverlapSeconds - 0.2f) < 0.001f,
+            "mechanics: angle exposure separates single-angle time from overlapping threats");
+        Check(Modes.ModeRegistry.Find("angleclear")?.Invoke().Key == "angleclear",
+            "mechanics: angle clearing drill resolves from the mechanics library");
+        var mechanics = new UI.MechanicsScreen();
+        Check(mechanics.SyllabusLength >= 5 && UI.MechanicsScreen.LessonIds.Contains("stop")
+            && UI.MechanicsScreen.LessonIds.Contains("peek") && UI.MechanicsScreen.LessonIds.Contains("placement"),
+            "mechanics: dedicated section covers stopping, peeking and angle clearing");
+        Main.I.ShowMechanics();
+        Check(Main.I.GetChildren().OfType<UI.MechanicsScreen>().Any(), "mechanics: main menu opens the mechanics section");
+
+        var angleRun = new RunTelemetry { Mode = "angleclear", Tier = 1, Sens = .35f, Dpi = 800, Weapon = "Vandal", Duration = 3 };
+        for (int i = 0; i < 180; i++)
+            angleRun.Frames.Add(new FrameSample
+            {
+                T = i / 60f, FocusId = i < 60 ? 7 : i < 120 ? 8 : 0, FocusYaw = 5, FocusPitch = 1, FocusRadius = .5f,
+                Flags = (byte)FrameFlags.Alive,
+            });
+        angleRun.Events.Add(new TelemetryEvent(.1f, "bot_seen", 5.1f, 1));
+        angleRun.Events.Add(new TelemetryEvent(1.1f, "bot_seen", 5.1f, 1));
+        angleRun.Shots.Add(new ShotSample { T = .5f, Zone = 0, FocusId = 7, FocusRadius = .5f, Speed = 3 });
+        angleRun.Shots.Add(new ShotSample { T = 1.5f, Zone = 0, FocusId = 8, FocusRadius = .5f, Speed = 3 });
+        var angleMetrics = RunAnalysis.Run(angleRun);
+        Check(angleMetrics.GetValueOrDefault("flick.n") == 2 && angleMetrics.GetValueOrDefault("move.shots") == 2
+            && angleMetrics.GetValueOrDefault("move.moving") == 2,
+            "mechanics: coach measures bot engagements and movement shots");
+        var anglePlays = PlayByPlay.Analyze(angleRun);
+        Check(anglePlays.Kind == "engagements" && anglePlays.Plays.Count == 2,
+            "mechanics: play-by-play keeps one engagement per defender");
+        Check(RunSummary.NoData("angleclear") == RunSummary.NoData("siteclear"),
+            "mechanics: empty-run guidance asks for real duels");
+        string previousLanguage = Loc.Language;
+        Loc.SetLanguage("es");
+        var localizedAngle = Modes.ModeRegistry.Find("angleclear")!.Invoke();
+        Check(Loc.T(localizedAngle.Name) == "Limpieza de ángulos"
+            && Loc.T(localizedAngle.Description).StartsWith("Limpia un sitio real", StringComparison.Ordinal),
+            "mechanics: drill name and description are localized");
+        Loc.SetLanguage(previousLanguage);
+
+        var aiReview = new RunReview
+        {
+            Metrics = new Dictionary<string, float>
+            {
+                ["move.moving_shot_pct"] = 46, ["move.early_shot_pct"] = 31, ["head.first_hit_pct"] = 19,
+            },
+        };
+        aiReview.Issues.Add(new Diagnosis("RUN_GUN", Skill.Movement, Severity.Major, "Moving shots", "46% moving shots", "",
+            new[] { "Stop before firing." }, new[] { "counterstrafe" }, 40));
+        string AiJson(string instruction, string drill = "counterstrafe", string evidence = "move.moving_shot_pct: 46%") =>
+            JsonSerializer.Serialize(new
+            {
+                summary = "46% of shots were moving and 31% were early.",
+                evidence = new[] { evidence },
+                tasks = new[] { new { drill, minutes = 5, reason = "Train a complete stop.", instructions = new[] { instruction, "Fire only after stopping." } } },
+            });
+        Check(NimCoach.TryParse(AiJson("Release A/D and wait for the stop."), aiReview, out var validAi, out _)
+            && validAi?.Tasks.Length == 1 && validAi.Tasks[0].Minutes == 5,
+            "ai coach: accepts structured analysis with safe drills and measured evidence");
+        Check(!NimCoach.TryParse(AiJson("Medición: Mantener moving_shot_pct por encima del 48% en la próxima sesión."), aiReview, out _, out _),
+            "ai coach: rejects advice that increases the measured moving-shot problem");
+        Check(!NimCoach.TryParse(AiJson("Release.", "unknown_drill"), aiReview, out _, out _)
+            && !NimCoach.TryParse(AiJson("Release.", "flick"), aiReview, out _, out _),
+            "ai coach: rejects unknown drills and drills not allowed by the local diagnosis");
+        Check(!NimCoach.TryParse(AiJson("Release.", evidence: "flick.n_over: 999%"), aiReview, out _, out _)
+            && !NimCoach.TryParse("not-json", aiReview, out _, out _),
+            "ai coach: rejects invented evidence and malformed responses");
+        Check(!NimCoach.TryParse(AiJson("Release.", evidence: "move.moving_shot_pct: 0%"), aiReview, out _, out _)
+            && !NimCoach.TryParse(AiJson("Release.", evidence: "The metric move.moving_shot_pct: 46% looks high"), aiReview, out _, out _),
+            "ai coach: rejects evidence with a fabricated value or prose around a measured value");
+        aiReview.Metrics["zz.not_sent"] = 999;
+        Check(!NimCoach.TryParse(AiJson("Release.", evidence: "zz.not_sent: 999"), aiReview, out _, out _),
+            "ai coach: rejects evidence omitted from the request metrics");
+        aiReview.Metrics.Remove("zz.not_sent");
+        var fourTaskReview = new RunReview
+        {
+            Metrics = new Dictionary<string, float> { ["move.moving_shot_pct"] = 46 },
+            PrescribedDrills = new[] { "counterstrafe", "flick", "gridshot", "tracking" },
+        };
+        fourTaskReview.Issues.Add(new Diagnosis("RUN_GUN", Skill.Movement, Severity.Major, "Moving shots", "46% moving shots", "",
+            new[] { "Stop before firing." }, fourTaskReview.PrescribedDrills, 40));
+        string fourTaskJson = JsonSerializer.Serialize(new
+        {
+            summary = "You are firing while moving, so stop before each shot.",
+            evidence = new[] { "move.moving_shot_pct: 46%" },
+            tasks = fourTaskReview.PrescribedDrills.Select(drill => new
+            {
+                drill, minutes = 3, reason = "Train a complete stop.", instructions = new[] { "Release before firing." },
+            }).ToArray(),
+        });
+        Check(!NimCoach.TryParse(fourTaskJson, fourTaskReview, out _, out _),
+            "ai coach: rejects more than three practice tasks");
+        var aiTelemetry = new RunTelemetry { Mode = "counterstrafe", Tier = 1, Duration = 12, Sens = .35f, Dpi = 800, Weapon = "Vandal" };
+        aiTelemetry.Frames.Add(new FrameSample { T = .1f, Yaw = 12, FocusId = 99 });
+        string aiRequest = JsonSerializer.Serialize(NimCoach.BuildRequest(aiTelemetry, aiReview));
+        Check(aiRequest.Contains(NimCoach.Model, StringComparison.Ordinal) && aiRequest.Contains("json_schema", StringComparison.Ordinal)
+            && aiRequest.Contains("enable_thinking\":true", StringComparison.Ordinal) && aiRequest.Contains("stream\":false", StringComparison.Ordinal)
+            && !aiRequest.Contains("frames", StringComparison.OrdinalIgnoreCase) && !aiRequest.Contains("account", StringComparison.OrdinalIgnoreCase),
+            "ai coach: requests Bolt structured output without raw frames or account data");
+        Check(!new AppSettings().AiCoachEnabled && !NimCoach.ShouldAnalyze(new AppSettings()),
+            "ai coach: cloud analysis is opt-in and disabled by default");
+        var protectedSettings = new AppSettings();
+        bool stored = NimCoach.StoreApiKey(protectedSettings, "nvapi-TEST-ONLY");
+        string protectedJson = JsonSerializer.Serialize(protectedSettings, new JsonSerializerOptions { IncludeFields = true });
+        Check(stored && NimCoach.ApiKeyFor(protectedSettings) == "nvapi-TEST-ONLY"
+            && protectedJson.Contains("AiApiKeyProtected", StringComparison.Ordinal)
+            && !protectedJson.Contains("TEST-ONLY", StringComparison.Ordinal)
+            && NimCoach.ShouldAnalyze(protectedSettings),
+            "ai coach: a user-entered key is encrypted and enables normal analysis");
+        Check(!NimCoach.StoreApiKey(protectedSettings, "  ") && NimCoach.ApiKeyFor(protectedSettings) == "nvapi-TEST-ONLY"
+            && NimCoach.ShouldAnalyze(protectedSettings),
+            "ai coach: saving an empty field does not clear a stored key");
+        NimCoach.ClearApiKey(protectedSettings);
+        Check(!NimCoach.ShouldAnalyze(protectedSettings) && string.IsNullOrEmpty(protectedSettings.AiApiKeyProtected),
+            "ai coach: clearing the stored key disables analysis");
+        var cleanAiReview = new RunReview { Metrics = new Dictionary<string, float> { ["shot.n"] = 40, ["shot.hits"] = 34 } };
+        string cleanAiJson = JsonSerializer.Serialize(new
+        {
+            summary = "34 hits in 40 shots shows reliable first-shot control.",
+            evidence = new[] { "shot.hits: 34" }, tasks = Array.Empty<object>(),
+        });
+        Check(NimCoach.TryParse(cleanAiJson, cleanAiReview, out var cleanAi, out _)
+            && cleanAi?.Tasks.Length == 0,
+            "ai coach: a clean run gets evidence and no corrective routine");
+        string genericAiJson = JsonSerializer.Serialize(new
+        {
+            summary = "flick: Head Flicks", evidence = new[] { "run.secs: 8" },
+            tasks = new[] { new { drill = "flick", minutes = 10, reason = "run.recoil: 1", instructions = new[] { "Flick, click, repeat" } } },
+        });
+        Check(!NimCoach.TryParse(genericAiJson, cleanAiReview, out _, out _),
+            "ai coach: rejects generic labels and context-only evidence");
+        string metricOnlyAiJson = JsonSerializer.Serialize(new
+        {
+            summary = "move.moving_shot_pct: 46, move.early_shot_pct: 31",
+            evidence = new[] { "move.moving_shot_pct: 46" },
+            tasks = new[] { new { drill = "counterstrafe", minutes = 12, reason = "Reduce moving shots", instructions = new[] { "Stop completely before firing.", "Release A/D and wait for the stop." } } },
+        });
+        Check(!NimCoach.TryParse(metricOnlyAiJson, aiReview, out _, out _),
+            "ai coach: rejects a metric-only summary without a diagnosis");
+        string singleInstructionAiJson = JsonSerializer.Serialize(new
+        {
+            summary = "Your moving shots need a deliberate stop before firing.",
+            evidence = new[] { "move.moving_shot_pct: 46" },
+            tasks = new[] { new { drill = "counterstrafe", minutes = 8, reason = "Brake before the target.", instructions = new[] { "Brake deliberately before the target and click only after the stop." } } },
+        });
+        Check(NimCoach.TryParse(singleInstructionAiJson, aiReview, out _, out _),
+            "ai coach: accepts one complete instruction without weakening semantic checks");
 
         var reactionRun = new RunTelemetry { Mode = "reaction", Duration = 1 };
         reactionRun.Events.Add(new TelemetryEvent(0.8f, "reaction", 420));
@@ -518,10 +743,34 @@ static class GameplayChecks
         Check(openNav.Straight(new Vector3(-4, 0, 0), new Vector3(4, 0, 0)),
             "the nav walks through open ground");
 
-        var sealedNav = CaValAim.Game.Bots.BotNav.For("collision-check:sealed",
-            new List<Box> { new(new Vector3(-2, -1, -2), new Vector3(2, 31, 2)) }, Vector3.Zero);
+        var testSpot = new Maps.MapSpot
+        {
+            Key = "spawn-pool-check", Map = "Test", Name = "Test", Drill = "Test",
+            StartFeet = Vector3.Zero, Choke = Vector3.Zero, Palette = Maps.MapSpots.Ascent.Palette,
+            Boxes = Array.Empty<Maps.BoxDef>(), Enemies = Array.Empty<Maps.EnemySpot>(), Flashes = Array.Empty<Maps.FlashSpot>(),
+        };
+        // Fewer than 40 safe nodes force the small-pool fallback. The thin high slab leaves nav nodes below it, but
+        // SpawnSafety rejects them as shadowed; the floor boundary also supplies nodes without eight open neighbours.
+        var spawnWorld = new List<Box>
+        {
+            new(new Vector3(-2, -.5f, -2), new Vector3(2, 0, 2)),
+            new(new Vector3(-.5f, 1.9f, -.5f), new Vector3(.5f, 2.1f, .5f)),
+        };
+        var spawnNav = CaValAim.Game.Bots.BotNav.For("collision-check:deathmatch-spawn-fallback", spawnWorld, Vector3.Zero);
+        var spawnPool = Modes.DeathmatchMode.SpawnPool(spawnNav, spawnWorld, testSpot, out string spawnWhy);
+        bool safeSpawnPool = spawnPool.All(i => spawnNav.Degree(i) == 8
+            && SpawnSafety.Standable(spawnNav.Pos[i], spawnWorld, _ => -1)
+            && !spawnNav.Stacked(i, 3.2f)
+            && Collision.Ceiling(spawnNav.Pos[i], spawnWorld, spawnNav.Pos[i].Y + .05f) >= spawnNav.Pos[i].Y + 2.2f);
+        Check(spawnNav.Count >= 40 && spawnPool.Length is > 0 and < 40 && safeSpawnPool,
+            $"deathmatch small-pool fallback keeps only safe open candidates ({spawnPool.Length}/{spawnNav.Count}; {spawnWhy})");
+
+        var sealedWorld = new List<Box> { new(new Vector3(-2, -1, -2), new Vector3(2, 31, 2)) };
+        var sealedNav = CaValAim.Game.Bots.BotNav.For("collision-check:sealed", sealedWorld, Vector3.Zero);
         Check(sealedNav.Count == 0,
             "a world without standing room produces an empty nav grid without crashing");
+        Check(Modes.DeathmatchMode.SpawnPool(sealedNav, sealedWorld, testSpot, out _).Length == 0,
+            "deathmatch spawn pool stays empty when no safe candidates exist");
         Check(sealedNav.Random(new Random(7)) == Vector3.Zero,
             "an empty nav grid falls back to its seed instead of indexing an empty node array");
 
