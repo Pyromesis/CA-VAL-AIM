@@ -49,7 +49,8 @@ public static class MapAssets
         }
         try { Add(ProjectSettings.GlobalizePath("res://")); } catch { }
         try { Add(ProjectSettings.GlobalizePath("res://assets")); } catch { }
-        try { Add(ProjectSettings.GlobalizePath("res://..")); } catch { } // repo root: dist-maps / maps next to the project
+        try { Add(ProjectSettings.GlobalizePath("res://..")); } catch { } // repo root: maps next to the project
+        try { Add(ProjectSettings.GlobalizePath("res://../dist-maps")); } catch { } // CI / release checkout: dist-maps/maps
         Add(OS.GetExecutablePath().GetBaseDir());
         Add(OS.GetExecutablePath().GetBaseDir() + "/assets");
         Add(AppContext.BaseDirectory);
