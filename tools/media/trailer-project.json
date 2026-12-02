@@ -1,5 +1,5 @@
 {
-  "output": "C:/Users/berna/OneDrive/Documentos/ValTraining/dist-store/CA-VAL-AIM-trailer.mp4",
+  "output": "dist-store/CA-VAL-AIM-trailer.mp4",
   "frame": {
     "aspect": "16:9",
     "width": 1920,
@@ -7,57 +7,57 @@
   },
   "clips": [
     {
-      "src": "C:/Users/berna/OneDrive/Documentos/ValTraining/dist-store/clips/01_hook.avi",
+      "src": "dist-store/clips/01_hook.avi",
       "in": 0.0,
       "out": 2.171
     },
     {
-      "src": "C:/Users/berna/OneDrive/Documentos/ValTraining/dist-store/clips/02_intro.avi",
+      "src": "dist-store/clips/02_intro.avi",
       "in": 0.0,
       "out": 7.168000000000001
     },
     {
-      "src": "C:/Users/berna/OneDrive/Documentos/ValTraining/dist-store/clips/03_drills.avi",
+      "src": "dist-store/clips/03_drills.avi",
       "in": 0.0,
       "out": 6.0280000000000005
     },
     {
-      "src": "C:/Users/berna/OneDrive/Documentos/ValTraining/dist-store/clips/04_maps.avi",
+      "src": "dist-store/clips/04_maps.avi",
       "in": 0.0,
       "out": 3.2
     },
     {
-      "src": "C:/Users/berna/OneDrive/Documentos/ValTraining/dist-store/clips/04b_angleclear.avi",
+      "src": "dist-store/clips/04b_angleclear.avi",
       "in": 0.0,
       "out": 3.0940000000000003
     },
     {
-      "src": "C:/Users/berna/OneDrive/Documentos/ValTraining/dist-store/clips/05_mechanics.avi",
+      "src": "dist-store/clips/05_mechanics.avi",
       "in": 0.0,
       "out": 4.846
     },
     {
-      "src": "C:/Users/berna/OneDrive/Documentos/ValTraining/dist-store/clips/06_coach.avi",
+      "src": "dist-store/clips/06_coach.avi",
       "in": 0.0,
       "out": 8.087999999999997
     },
     {
-      "src": "C:/Users/berna/OneDrive/Documentos/ValTraining/dist-store/clips/07_ai.avi",
+      "src": "dist-store/clips/07_ai.avi",
       "in": 0.0,
       "out": 7.786999999999999
     },
     {
-      "src": "C:/Users/berna/OneDrive/Documentos/ValTraining/dist-store/clips/08_sensitivity.avi",
+      "src": "dist-store/clips/08_sensitivity.avi",
       "in": 0.0,
       "out": 7.032000000000004
     },
     {
-      "src": "C:/Users/berna/OneDrive/Documentos/ValTraining/dist-store/clips/09_rewind.avi",
+      "src": "dist-store/clips/09_rewind.avi",
       "in": 0.0,
       "out": 6.146000000000001
     },
     {
-      "src": "C:/Users/berna/OneDrive/Documentos/ValTraining/dist-store/clips/10_outro.avi",
+      "src": "dist-store/clips/10_outro.avi",
       "in": 0.0,
       "out": 8.878
     }
@@ -66,7 +66,7 @@
     "type": "none"
   },
   "captions": {
-    "srt": "C:/Users/berna/OneDrive/Documentos/ValTraining/dist-store/subtitles_af_heart.srt",
+    "srt": "dist-store/subtitles_af_heart.srt",
     "font": "Bahnschrift",
     "size": 20,
     "position": "bottom",
@@ -91,9 +91,9 @@
     }
   ],
   "audio": {
-    "replace": "C:/Users/berna/OneDrive/Documentos/ValTraining/dist-store/audio/af_heart/narration.wav",
+    "replace": "dist-store/audio/af_heart/narration.wav",
     "voice": "light",
-    "music": "C:/Users/berna/OneDrive/Documentos/ValTraining/dist-store/audio/music.wav",
+    "music": "dist-store/audio/music.wav",
     "music_volume": -18,
     "duck": true,
     "music_fade_out": 2.5,

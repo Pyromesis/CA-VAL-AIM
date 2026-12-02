@@ -4,8 +4,8 @@
 
 .DESCRIPTION
   Output (in -OutDir, default dist\ in the repo root):
-    ValTraining-<version>-Setup.exe      Inno Setup installer (all users, one UAC prompt, Program Files)
-    ValTraining-<version>-Portable.zip   the portable folder (one self-contained CA-VAL-AIM.exe + maps) with LICENSE.txt, THIRD-PARTY-NOTICES.txt and README.txt
+    CA-VAL-AIM-<version>-Setup.exe      Inno Setup installer (all users, one UAC prompt, Program Files)
+    CA-VAL-AIM-<version>-Portable.zip   the portable folder (one self-contained CA-VAL-AIM.exe + maps) with LICENSE.txt, THIRD-PARTY-NOTICES.txt and README.txt
     SHA256SUMS.txt                      "<sha256>  <file>" lines (sha256sum -c compatible)
 
   Stages (-Stage). Without -Stage the script runs all three in one go, as it always did:
@@ -68,8 +68,8 @@
 .EXAMPLE
   tools\build-release.ps1 -Stage app          # dist\app\portable + dist\app\installer
   # ... sign dist\app\portable\CA-VAL-AIM.exe and dist\app\installer\CA-VAL-AIM.exe ...
-  tools\build-release.ps1 -Stage package      # dist\ValTraining-<version>-Portable.zip + -Setup.exe from dist\app
-  # ... sign dist\ValTraining-<version>-Setup.exe ...
+  tools\build-release.ps1 -Stage package      # dist\CA-VAL-AIM-<version>-Portable.zip + -Setup.exe from dist\app
+  # ... sign dist\CA-VAL-AIM-<version>-Setup.exe ...
   tools\build-release.ps1 -Stage checksums    # dist\SHA256SUMS.txt
 #>
 [CmdletBinding()]
@@ -93,13 +93,12 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
 $Repo = Split-Path -Parent $PSScriptRoot
-# Product name (exe version resource, installer, notices) and executable name since 1.18.0 (formerly ValTraining /
-# ValTrainer.exe). The release files keep the ValTraining- prefix: 1.16.1-1.17.0 only download files with that prefix, so a
-# CA-VAL-AIM-... file would break their automatic update (see UpdateAssets.ReleasePrefix in the app).
+# Product name (exe version resource, installer, notices) and executable name.
+# Release assets use the current CA-VAL-AIM prefix (see UpdateAssets.ReleasePrefix in the app).
 $ProductName = 'CA-VAL-AIM'
 $ExeName = 'CA-VAL-AIM.exe'
 $PckName = 'CA-VAL-AIM.pck'
-$AssetPrefix = 'ValTraining'
+$AssetPrefix = 'CA-VAL-AIM'
 $Proj = Join-Path $Repo 'CaValAim'
 $sw = [System.Diagnostics.Stopwatch]::StartNew()
 $DoApp = $Stage -eq 'all' -or $Stage -eq 'app'

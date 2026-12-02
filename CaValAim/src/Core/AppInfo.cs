@@ -9,22 +9,18 @@ namespace CaValAim.Core;
 /// </summary>
 public static class AppInfo
 {
-    /// <summary>Product name shown everywhere (window title, menus, installer). Formerly ValTraining, then ValTrainer until 2.3.0.</summary>
+    /// <summary>Product name shown everywhere (window title, menus, installer).</summary>
     public const string Name = "CA-VAL-AIM";
-    /// <summary>The executable's file name since 1.18.0.</summary>
+    /// <summary>The executable's file name.</summary>
     public const string ExeName = "CA-VAL-AIM.exe";
-    /// <summary>Every executable name this app has shipped under (newest first). The installer removes the old one; the
-    /// version check and the portable updater accept all of them.</summary>
-    public static readonly string[] ExeNames = { ExeName, "ValTraining.exe", "ValTrainer.exe" };
+    /// <summary>Executable names accepted by version checks and the portable updater.</summary>
+    public static readonly string[] ExeNames = { ExeName };
     public const string Publisher = "Pyromesis";
 
     /// <summary>"owner/repo" on GitHub, renamed with the app in 1.18.0. Update checks, the GitHub issue links and the
     /// installer's links stay off while this still holds the "OWNER" placeholder (tools\build-release.ps1 reads it from
     /// here too).</summary>
     public const string GitHubRepo = "Pyromesis/CA-VAL-AIM";
-    /// <summary>The repository's name before 1.18.0. GitHub redirects its URLs, and <see cref="UpdateAssets.Trusted"/>
-    /// also accepts its release-asset paths, so assets published before the rename keep working.</summary>
-    public const string GitHubRepoLegacy = "Pyromesis/ValTraining";
 
     /// <summary>False while <see cref="GitHubRepo"/> is the placeholder: everything that would link there is hidden.</summary>
     public static bool HasRepo =>

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  SignPath artifact configuration "app" (slug: app) for the project ValTrainer.
-  Paste it into SignPath: Project ValTrainer > Artifact configurations > app > Edit.
+  SignPath artifact configuration "app" (slug: app) for the project CA-VAL-AIM.
+  Paste it into SignPath: Project CA-VAL-AIM > Artifact configurations > app > Edit.
 
   The artifact is the GitHub workflow artifact "unsigned-app" uploaded by .github/workflows/release.yml: a zip with
     portable/CA-VAL-AIM.exe    "Windows Desktop" export (self-contained, the game is in its "pck" PE section)

@@ -1,4 +1,4 @@
-; CA-VAL-AIM (formerly ValTraining / ValTrainer) - Inno Setup 6 script.
+; CA-VAL-AIM - Inno Setup 6 script.
 ; Built by tools\build-release.ps1, which passes everything below with /D... (see its header). By hand:
 ;   ISCC.exe /DAppVersion=1.0.0 /DAppFileVersion=1.0.0.0 /DSourceDir=<"Windows Installer" export folder with
 ;            LICENSE.txt and THIRD-PARTY-NOTICES.txt added> /DIconFile=<CA-VAL-AIM.ico> /DOutputDir=<dist> installer\CA-VAL-AIM.iss
@@ -14,7 +14,7 @@
 ; /RELAUNCH (silent installs only) starts CA-VAL-AIM again when Setup is done, with the '|'-separated arguments of
 ; /RELAUNCHARGS. install.ini next to CA-VAL-AIM.exe tells the app it was installed by this Setup (AppId and all-users or
 ; per-user mode); the app also checks that Windows' uninstall entry for that AppId points at its own folder.
-; Setup and the uninstaller wait until CA-VAL-AIM.exe (or, on an update from 1.17.0 or older, ValTrainer.exe) has exited before changing anything (see PrepareToInstall).
+; Setup and the uninstaller wait until CA-VAL-AIM.exe has exited before changing anything (see PrepareToInstall).
 ; Interactive installs behave exactly as before.
 
 #ifndef AppVersion
@@ -47,12 +47,9 @@
 ; Never change: identifies the installed app for upgrades and uninstall.
 #define AppGuid "8BC1A72E-9D6C-4649-AE20-032F14D7A1F5"
 #define AppExe "CA-VAL-AIM.exe"
-; The executable's name up to 1.17.0. An update from those versions is started by the OLD app, so Setup must wait for
-; this exe to exit too (see PrepareToInstall) and then removes it ([InstallDelete]).
-#define LegacyExe "ValTrainer.exe"
-; Release file prefix: still "ValTraining" so that 1.16.1-1.17.0 find the update (UpdateAssets.ReleasePrefix in the app).
+; Current release file prefix (UpdateAssets.ReleasePrefix in the app).
 #ifndef AssetPrefix
-  #define AssetPrefix "ValTraining"
+  #define AssetPrefix "CA-VAL-AIM"
 #endif
 
 [Setup]
@@ -86,7 +83,7 @@ PrivilegesRequiredOverridesAllowed=commandline
 DefaultDirName={autopf}\CA-VAL-AIM
 DefaultGroupName=CA-VAL-AIM
 DisableProgramGroupPage=yes
-; The Start menu folder follows the rename (1.18.0) instead of reusing the old ValTraining folder.
+; The Start menu folder uses the current product name.
 UsePreviousGroup=no
 UsePreviousAppDir=yes
 
@@ -134,21 +131,6 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 [InstallDelete]
 ; Upgrades: drop the previous version's .NET assemblies so no stale DLL survives next to the new ones.
 Type: filesandordirs; Name: "{app}\data_CaValAim_windows_x86_64"
-; Upgrades from 2.3.0 and older installed the .NET assemblies in a folder with the old project name.
-Type: filesandordirs; Name: "{app}\data_ValTrainer_windows_x86_64"
-; Rebrand: remove the shortcuts the old ValTrainer/Valtraining installer left in the Start menu.
-Type: files; Name: "{autoprograms}\ValTrainer\*"
-Type: dirifempty; Name: "{autoprograms}\ValTrainer"
-Type: files; Name: "{autodesktop}\ValTrainer.lnk"
-; Rename to CA-VAL-AIM (1.18.0): the old executable, its .pck and the ValTraining shortcuts.
-Type: files; Name: "{app}\{#LegacyExe}"
-Type: files; Name: "{app}\ValTrainer.pck"
-Type: files; Name: "{app}\ValTrainer.exe.old"
-Type: files; Name: "{autoprograms}\ValTraining.lnk"
-Type: files; Name: "{autoprograms}\ValTraining (safe graphics).lnk"
-Type: files; Name: "{autoprograms}\ValTraining\*"
-Type: dirifempty; Name: "{autoprograms}\ValTraining"
-Type: files; Name: "{autodesktop}\ValTraining.lnk"
 
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Excludes: "*.gguf,*.part,local-ai\*"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -395,7 +377,7 @@ end;
   then abort the install, and the rollback can't bring the deleted files back (1.4.1 -> 1.4.2 broke like that).
   Nothing is ever killed: Setup only waits (silent) or asks the player to close it (interactive). }
 
-{ True while some process runs this exe (CA-VAL-AIM.exe or the legacy ValTrainer.exe): Windows refuses to open a running exe for writing. }
+{ True while some process runs CA-VAL-AIM.exe: Windows refuses to open a running exe for writing. }
 function ExeInUse(const Exe: String): Boolean;
 var
   F: TFileStream;
@@ -448,16 +430,13 @@ end;
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   Result := '';
-  { Both names: an update from 1.17.0 or older is started by the old ValTrainer.exe. }
-  if not WaitUntilClosed(ExpandConstant('{app}\{#AppExe}'), WizardSilent)
-     or not WaitUntilClosed(ExpandConstant('{app}\{#LegacyExe}'), WizardSilent) then
+  if not WaitUntilClosed(ExpandConstant('{app}\{#AppExe}'), WizardSilent) then
     Result := 'CA-VAL-AIM is still running. Close it and run Setup again.';
 end;
 
 function InitializeUninstall(): Boolean;
 begin
-  Result := WaitUntilClosed(ExpandConstant('{app}\{#AppExe}'), UninstallSilent)
-            and WaitUntilClosed(ExpandConstant('{app}\{#LegacyExe}'), UninstallSilent);
+  Result := WaitUntilClosed(ExpandConstant('{app}\{#AppExe}'), UninstallSilent);
 end;
 
 { ---------- uninstall: optionally remove the user's data ---------- }
@@ -479,11 +458,6 @@ begin
         '      settings, stats and recordings' + #13#10 +
         '  ' + ExpandConstant('{userappdata}\Godot\app_userdata\CA-VAL-AIM') + #13#10 +
         '      logs and shader cache' + #13#10 +
-        '  ' + ExpandConstant('{userappdata}\ValTrainer') + #13#10 +
-        '      data from versions up to 2.3.0' + #13#10 +
-        '  ' + ExpandConstant('{localappdata}\ValTrainer') + #13#10 +
-        '      runtime unpacked by older portable versions' + #13#10#13#10 +
-        '      runtime unpacked by the portable version' + #13#10#13#10 +
         'Choose No to keep them (for example to reinstall later).',
         mbConfirmation, MB_YESNO or MB_DEFBUTTON2) = IDYES;
   end;
@@ -492,16 +466,11 @@ begin
     { Updates the app downloaded (not user data): always removed. }
     DelTree(ExpandConstant('{localappdata}\CA-VAL-AIM\updates'), True, True, True);
     RemoveDir(ExpandConstant('{localappdata}\CA-VAL-AIM'));
-    DelTree(ExpandConstant('{localappdata}\ValTrainer\updates'), True, True, True);
-    RemoveDir(ExpandConstant('{localappdata}\ValTrainer'));
   end;
   if (CurUninstallStep = usPostUninstall) and DeleteUserData then
   begin
     DelTree(ExpandConstant('{userappdata}\CA-VAL-AIM'), True, True, True);
-    DelTree(ExpandConstant('{userappdata}\ValTrainer'), True, True, True);
     DelTree(ExpandConstant('{userappdata}\Godot\app_userdata\CA-VAL-AIM'), True, True, True);
-    DelTree(ExpandConstant('{userappdata}\Godot\app_userdata\ValTrainer'), True, True, True);
     DelTree(ExpandConstant('{localappdata}\data_CaValAim_windows_x86_64'), True, True, True);
-    DelTree(ExpandConstant('{localappdata}\data_ValTrainer_windows_x86_64'), True, True, True);
   end;
 end;

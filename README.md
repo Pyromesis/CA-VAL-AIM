@@ -28,11 +28,11 @@
 
 ## Download
 
-[**Download v2.15.1 for Windows**](https://github.com/Pyromesis/CA-VAL-AIM/releases/download/v2.15.1/ValTraining-2.15.1-Setup.exe) · [Latest stable release](https://github.com/Pyromesis/CA-VAL-AIM/releases/latest) · [SHA-256 for v2.15.1](https://github.com/Pyromesis/CA-VAL-AIM/releases/download/v2.15.1/SHA256SUMS.txt) · [Release notes](CHANGELOG.md)
+[**Download v2.17.0 for Windows**](https://github.com/Pyromesis/CA-VAL-AIM/releases/download/v2.17.0/CA-VAL-AIM-2.17.0-Setup.exe) · [Latest stable release](https://github.com/Pyromesis/CA-VAL-AIM/releases/latest) · [SHA-256 for v2.17.0](https://github.com/Pyromesis/CA-VAL-AIM/releases/download/v2.17.0/SHA256SUMS.txt) · [Release notes](CHANGELOG.md)
 
 | File | What it does |
 |---|---|
-| `ValTraining-<version>-Setup.exe` | Installs CA-VAL-AIM for all users in `C:\Program Files\CA-VAL-AIM` (Windows asks for administrator permission), with Start-menu shortcuts and an uninstaller. The full map set is included. |
+| `CA-VAL-AIM-<version>-Setup.exe` | Installs CA-VAL-AIM for all users in `C:\Program Files\CA-VAL-AIM` (Windows asks for administrator permission), with Start-menu shortcuts and an uninstaller. The full map set is included. |
 
 - **About 700 MB**, mostly the extracted map geometry. Windows 10/11, 64-bit; nothing else to install (.NET is bundled).
 - Verify it against the release's `SHA256SUMS.txt`. The in-app updater verifies every download the same way.
@@ -66,17 +66,17 @@ flowchart LR
 - Settings, stats, maps and recordings are kept. Turn automatic checks off in Settings → About and the app only goes online when you ask.
 
 <details>
-<summary><b>Why the release files still say ValTraining</b></summary>
+<summary><b>Names and locations</b></summary>
 
-The app is called **CA-VAL-AIM**: window, menu, installer, shortcuts, executable (`CA-VAL-AIM.exe`), settings folder and source code. A few names stay on purpose:
+The product is **CA-VAL-AIM** everywhere: window, menu, installer, shortcuts, executable, settings folder and source code.
 
-| What | Name | Why |
-|---|---|---|
-| Release downloads | `ValTraining-<version>-Setup.exe` | Copies from 1.16.1–1.17.0 only recognise this prefix, so they can still update to CA-VAL-AIM. The new app accepts `CA-VAL-AIM-`, `ValTraining-` and `ValTrainer-` files. |
-| Settings, stats, recordings | `%APPDATA%\CA-VAL-AIM` | New folder. The first start copies whatever a 2.3.0 or older copy kept in `%APPDATA%\ValTrainer`, so your data carries over. |
-| Logs and shader cache | `%APPDATA%\Godot\app_userdata\CA-VAL-AIM` | New folder, for the same reason. |
-| GitHub repository | `Pyromesis/CA-VAL-AIM` | Renamed with the app (it was `Pyromesis/ValTraining`). Old links redirect. 1.16.1–1.17.0 may show **OPEN DOWNLOAD** once, because GitHub rewrites download URLs after a rename. |
-| Install folder | your existing folder | Updates install over the previous version, in the same folder and mode. New installs go to `C:\Program Files\CA-VAL-AIM`; `/CURRENTUSER` keeps a per-user copy in `%LOCALAPPDATA%\Programs`. |
+| What | Location |
+|---|---|
+| Release downloads | `CA-VAL-AIM-<version>-Setup.exe` |
+| Settings, stats and recordings | `%APPDATA%\CA-VAL-AIM` |
+| Logs and shader cache | `%APPDATA%\Godot\app_userdata\CA-VAL-AIM` |
+| GitHub repository | `Pyromesis/CA-VAL-AIM` |
+| Install folder | `C:\Program Files\CA-VAL-AIM`; `/CURRENTUSER` keeps a per-user copy in `%LOCALAPPDATA%\Programs`. |
 
 </details>
 
@@ -281,7 +281,7 @@ Startup, screens, the drill library and session loop, the aim and weapon model, 
 
 ## Troubleshooting
 
-- **The game won't start or the screen stays black:** open **CA-VAL-AIM (safe graphics)** from the Start menu, or run `CA-VAL-AIM.exe --rendering-method gl_compatibility` (`ValTrainer.exe` on 1.17.0 and older).
+- **The game won't start or the screen stays black:** open **CA-VAL-AIM (safe graphics)** from the Start menu, or run `CA-VAL-AIM.exe --rendering-method gl_compatibility`.
 - In compatibility mode the **first start can freeze for up to about 30 s** while shaders compile; later starts are fast.
 - **Where things are:** settings and stats in `%APPDATA%\CA-VAL-AIM`; logs in `%APPDATA%\Godot\app_userdata\CA-VAL-AIM\logs`. Settings → About opens both and copies your system info.
 - A damaged settings or stats file is kept as `*.corrupt` and the app starts fresh.
@@ -292,7 +292,7 @@ Startup, screens, the drill library and session loop, the aim and weapon model, 
 
 CA-VAL-AIM uses **Godot 4.7.2 .NET** and the **.NET 8 SDK**. [CONTRIBUTING.md](CONTRIBUTING.md) covers building, running, testing, the dev flags, the project layout and the release process.
 
-The `maps/` folder (2.3 GB) is not tracked in Git. Every release ships all 13 extracted maps; the release workflow takes them from the `maps` pre-release (`maps.zip`). `tools/build-release.ps1` and `installer/CA-VAL-AIM.iss` stop if a map is missing, so a release can never go out without them. An install without the folder falls back to the blockout maps.
+The `maps/` folder (2.3 GB) is not tracked in Git. Every release ships all 13 extracted maps; the release workflow takes `maps.zip` from the current release. `tools/build-release.ps1` and `installer/CA-VAL-AIM.iss` stop if a map is missing, so a release can never go out without them. An install without the folder falls back to the blockout maps.
 
 ## License, credits and legal
 

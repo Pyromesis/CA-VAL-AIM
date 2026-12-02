@@ -43,7 +43,15 @@ class ItchPackageTests(unittest.TestCase):
             "subtitles_af_heart.srt",
         ):
             (store / name).write_bytes(b"fixture")
-        setup = root / "fixture/ValTraining-2.17.0-Setup.exe"
+        for name in (
+            "CA-VAL-AIM-youtube-thumbnail.png",
+            "CA-VAL-AIM-youtube-title.txt",
+            "CA-VAL-AIM-youtube-description.txt",
+            "CA-VAL-AIM-youtube-upload-guide.md",
+            "CA-VAL-AIM-youtube-thumbnail-design.md",
+        ):
+            (store / name).write_bytes(b"youtube fixture")
+        setup = root / "fixture/CA-VAL-AIM-2.17.0-Setup.exe"
         setup.parent.mkdir()
         setup.write_bytes(b"fixture installer")
         campaign = store / "campaign"
@@ -136,6 +144,12 @@ class ItchPackageTests(unittest.TestCase):
                 self.assertTrue((destination / "Campaign" / name).is_file())
             self.assertFalse((destination / "Campaign/_work").exists())
             self.assertFalse((destination / "Campaign/rejected.mp4").exists())
+            self.assertTrue(
+                (destination / "CA-VAL-AIM-youtube-thumbnail.png").is_file()
+            )
+            self.assertTrue(
+                (destination / "CA-VAL-AIM-youtube-description.txt").is_file()
+            )
             checksums = (destination / "SHA256SUMS.txt").read_text(encoding="utf-8")
             self.assertIn("Campaign/01-sensitivity.mp4", checksums)
             self.assertNotIn("_work", checksums)

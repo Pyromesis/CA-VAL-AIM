@@ -157,7 +157,7 @@ table(
     [
         (
             "Windows installer",
-            "ValTraining-2.17.0-Setup.exe (historical prefix retained for updater compatibility)",
+            "CA-VAL-AIM-2.17.0-Setup.exe (current release filename)",
         ),
         (
             "Main trailer",
@@ -174,8 +174,8 @@ table(
     [1.55, 5.35],
 )
 h("Placeholders to replace", 2)
-bullet("ITCH_PAGE_URL — your final public itch.io page URL.")
-bullet("YOUTUBE_TRAILER_URL — the public or unlisted YouTube URL of the main trailer.")
+bullet("https://ca-next-project.itch.io/ca-val-aim — the public itch.io page.")
+bullet("https://youtu.be/e2v8cRL274g — the public or unlisted YouTube trailer URL.")
 bullet(
     "Review the final cover and video renders before uploading; do not use an earlier rejected cover or an older campaign cut."
 )
@@ -185,7 +185,7 @@ page(
     "Confirm the final files, not a development or stale build.",
 )
 numbered(
-    "Build and test CA-VAL-AIM 2.17.0 with all 13 maps. The installer filename remains ValTraining-2.17.0-Setup.exe for compatibility with older update clients."
+    "Build and test CA-VAL-AIM 2.17.0 with all 13 maps. The current installer filename is CA-VAL-AIM-2.17.0-Setup.exe."
 )
 numbered(
     "Verify that no .gguf, .part, local-ai, provider key, settings.json, telemetry or user recording entered the delivery."
@@ -209,7 +209,7 @@ bullet("Campaign/05-get-started.mp4 and .srt")
 bullet("Campaign/campaign-plan.md and Campaign/verification.md")
 h("Integrity check on Windows", 2)
 code(
-    "Get-FileHash -Algorithm SHA256 .\\ValTraining-2.17.0-Setup.exe\nGet-Content .\\SHA256SUMS.txt"
+    "Get-FileHash -Algorithm SHA256 .\\CA-VAL-AIM-2.17.0-Setup.exe\nGet-Content .\\SHA256SUMS.txt"
 )
 p(
     "The computed installer hash must match the installer line in SHA256SUMS.txt. If the file changes, regenerate the checksum list; never edit a hash to hide a changed or corrupted file."
@@ -233,7 +233,7 @@ table(
         ),
         ("Pricing", "$0.00 / free. No purchase, account or subscription is required."),
         ("Platforms", "Windows — downloadable executable"),
-        ("Windows file", "ValTraining-2.17.0-Setup.exe — not a demo, not a web build"),
+        ("Windows file", "CA-VAL-AIM-2.17.0-Setup.exe — not a demo, not a web build"),
         ("Visibility", "Draft initially; Public only after manual approval"),
         ("Comments", "Enabled with manual moderation"),
         (
@@ -250,7 +250,7 @@ table(
 )
 h("Suggested public URL and support links", 2)
 code(
-    "ITCH_PAGE_URL\nhttps://github.com/Pyromesis/CA-VAL-AIM\nca.next.project@gmail.com\nhttps://www.paypal.com/ncp/payment/8MEU93SCEPAGN"
+    "https://ca-next-project.itch.io/ca-val-aim\nhttps://github.com/Pyromesis/CA-VAL-AIM\nca.next.project@gmail.com\nhttps://www.paypal.com/ncp/payment/8MEU93SCEPAGN"
 )
 p(
     "CA-VAL-AIM only opens the PayPal page after an explicit DONATE click in the app. It never initiates or processes a payment automatically. Do not configure automatic payments, paid keys or a paywall."
@@ -317,7 +317,7 @@ bullet(
     "Subtitles: burned English captions plus a selectable English mov_text track. CA-VAL-AIM-trailer.en.srt is the sidecar."
 )
 bullet(
-    "Upload the trailer to YouTube manually, then paste YOUTUBE_TRAILER_URL into itch.io. Use an unlisted link for the first review."
+    "Upload the trailer to YouTube manually, then paste https://youtu.be/e2v8cRL274g into itch.io. Use an unlisted link for the first review."
 )
 h("Gallery order and captions", 2)
 table(
@@ -497,7 +497,7 @@ page(
 )
 h("Install", 2)
 numbered(
-    "Download ValTraining-2.17.0-Setup.exe and SHA256SUMS.txt; verify the hash if you want to check integrity."
+    "Download CA-VAL-AIM-2.17.0-Setup.exe and SHA256SUMS.txt; verify the hash if you want to check integrity."
 )
 numbered(
     "Run Setup. Windows SmartScreen may warn because the installer is not code-signed; inspect the file and hash instead of bypassing warnings blindly."
@@ -542,7 +542,7 @@ bullet(
     "Cover and all 12 gallery images are the final accepted versions. No rejected cover remains in the upload queue."
 )
 bullet(
-    "YOUTUBE_TRAILER_URL points to the final 64.45-second trailer, not an old render."
+    "https://youtu.be/e2v8cRL274g points to the final 64.45-second trailer, not an old render."
 )
 bullet(
     "Up to 10 accurate tags are set. AI-generated content is Yes. Community comments are enabled with moderation."
@@ -558,14 +558,14 @@ bullet(
     "Narration is audible in every scene; background music is audible and ducked; captions are readable and not covered by TikTok controls."
 )
 bullet(
-    "Campaign posts link to ITCH_PAGE_URL. campaign-plan.md has the final captions and schedule; no upload is automated."
+    "Campaign posts link to https://ca-next-project.itch.io/ca-val-aim. campaign-plan.md has the final captions and schedule; no upload is automated."
 )
 bullet(
     "No unsupported rank, aim improvement, latency, VRAM, virality or earnings claim appears anywhere."
 )
 h("Build and privacy", 2)
 bullet(
-    "ValTraining-2.17.0-Setup.exe launches the current 2.17.0 app with all 13 maps. The installer is not the stale earlier build."
+    "CA-VAL-AIM-2.17.0-Setup.exe launches the current 2.17.0 app with all 13 maps. The installer is not the stale earlier build."
 )
 bullet(
     "First-run setup, DONATE, EMAIL BUG, CHECK FOR UPDATES and the larger menu update button work as manual actions."

@@ -12,7 +12,7 @@ timeline = json.loads(
 
 
 def media(path: Path) -> str:
-    return path.resolve().as_posix()
+    return path.resolve().relative_to(ROOT.resolve()).as_posix()
 
 
 def clip(section: dict, start: float = 0.0, end: float | None = None) -> dict:

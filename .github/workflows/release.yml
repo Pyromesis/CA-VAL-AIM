@@ -35,8 +35,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # The 13 extracted maps (2.3 GB) are git-ignored, so a plain checkout has no dist-maps\maps. They are published
-      # once as maps.zip in the "maps" pre-release (see CONTRIBUTING.md) and every release build downloads that
+      # The 13 extracted maps (2.3 GB) are git-ignored, so a plain checkout has no dist-maps\maps. The map archive is
+      # kept as an asset of the current release (see CONTRIBUTING.md) and every release build downloads that
       # archive: a release without the maps is a broken release, because the installer would silently fall back to
       # the traced blockouts. If the download or the check fails, the job stops and nothing is published.
       - name: Get the full map set
@@ -48,8 +48,8 @@ jobs:
           $maps = 'dist-maps\maps'
           if (-not (Test-Path $maps)) {
             Write-Host 'No dist-maps\maps in the checkout: downloading the published map set'
-            gh release download maps --pattern maps.zip --dir . --repo ${{ github.repository }}
-            if ($LASTEXITCODE -ne 0 -or -not (Test-Path maps.zip)) { throw 'Could not download maps.zip from the "maps" release.' }
+            gh release download v2.17.0 --pattern maps.zip --dir . --repo ${{ github.repository }}
+            if ($LASTEXITCODE -ne 0 -or -not (Test-Path maps.zip)) { throw 'Could not download maps.zip from the current release.' }
             New-Item -ItemType Directory -Force dist-maps | Out-Null
             & tar.exe -xf maps.zip -C dist-maps
             if ($LASTEXITCODE -ne 0) { throw 'Could not extract maps.zip.' }
@@ -173,7 +173,7 @@ jobs:
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
           organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
-          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'ValTrainer' }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'CA-VAL-AIM' }}
           signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG || 'release-signing' }}
           artifact-configuration-slug: ${{ vars.SIGNPATH_APP_CONFIG || 'app' }}
           github-artifact-id: ${{ steps.upload-app.outputs.artifact-id }}
@@ -216,7 +216,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: unsigned-setup
-          path: dist/ValTraining-${{ steps.ver.outputs.version }}-Setup.exe
+          path: dist/CA-VAL-AIM-${{ steps.ver.outputs.version }}-Setup.exe
           if-no-files-found: error
           retention-days: 1
 
@@ -226,7 +226,7 @@ jobs:
         with:
           api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
           organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
-          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'ValTrainer' }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'CA-VAL-AIM' }}
           signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG || 'release-signing' }}
           artifact-configuration-slug: ${{ vars.SIGNPATH_INSTALLER_CONFIG || 'installer' }}
           github-artifact-id: ${{ steps.upload-setup.outputs.artifact-id }}
@@ -245,8 +245,8 @@ jobs:
           VERSION: ${{ steps.ver.outputs.version }}
         run: |
           $ErrorActionPreference = 'Stop'
-          # Keeps the ValTraining- prefix: 1.16.1-1.17.0 only auto-update from files with that name (UpdateAssets.ReleasePrefix).
-          $name = "ValTraining-$env:VERSION-Setup.exe"
+          # Keeps the CA-VAL-AIM- prefix: 1.16.1-1.17.0 only auto-update from files with that name (UpdateAssets.ReleasePrefix).
+          $name = "CA-VAL-AIM-$env:VERSION-Setup.exe"
           $src = Join-Path $env:SIGNED $name
           if (-not (Test-Path $src)) { throw "SignPath returned no $name" }
           $sig = Get-AuthenticodeSignature $src
@@ -263,7 +263,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           # The release ships one installer: Setup.exe and the checksums the in-app updater verifies against.
-          foreach ($f in "ValTraining-$env:VERSION-Setup.exe", "SHA256SUMS.txt") {
+          foreach ($f in "CA-VAL-AIM-$env:VERSION-Setup.exe", "SHA256SUMS.txt") {
             if (-not (Test-Path "dist\$f")) { throw "dist\$f is missing" }
           }
           # Only the files directly in dist\ are published (not the dist\app folder of a signed build).
@@ -282,14 +282,14 @@ jobs:
           $footer = @"
 
           ---
-          **Download** ``ValTraining-$env:VERSION-Setup.exe`` for Windows 10 (1607+) or 11, 64-bit. The installer adds Start menu shortcuts and an uninstaller. It installs for all users in ``C:\Program Files\CA-VAL-AIM`` and requires administrator permission.
+          **Download** ``CA-VAL-AIM-$env:VERSION-Setup.exe`` for Windows 10 (1607+) or 11, 64-bit. The installer adds Start menu shortcuts and an uninstaller. It installs for all users in ``C:\Program Files\CA-VAL-AIM`` and requires administrator permission.
           CA-VAL-AIM isn't code-signed yet, so Windows SmartScreen may say "Windows protected your PC": click **More info** -> **Run anyway**. Check your download against ``SHA256SUMS.txt`` if you like.
           "@
           if ($env:SIGNPATH_ENABLED -eq 'true') {
             $footer = @"
 
           ---
-          **Download** ``ValTraining-$env:VERSION-Setup.exe`` for Windows 10 (1607+) or 11, 64-bit. The installer adds Start menu shortcuts and an uninstaller. It installs for all users in ``C:\Program Files\CA-VAL-AIM`` and requires administrator permission.
+          **Download** ``CA-VAL-AIM-$env:VERSION-Setup.exe`` for Windows 10 (1607+) or 11, 64-bit. The installer adds Start menu shortcuts and an uninstaller. It installs for all users in ``C:\Program Files\CA-VAL-AIM`` and requires administrator permission.
           The installer is code-signed. Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/). Check your download against ``SHA256SUMS.txt`` if you like.
           "@
           }

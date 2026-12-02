@@ -276,7 +276,7 @@ public static class UpdateCheck
             string? dl = e.TryGetProperty("browser_download_url", out var d) ? d.GetString() : null;
             long size = e.TryGetProperty("size", out var s) && s.TryGetInt64(out var sz) ? sz : 0;
             if (name == null || dl == null || !UpdateAssets.Trusted(dl, repo, localSource)) continue;
-            // Every release-asset prefix this app has ever used (CA-VAL-AIM-, ValTraining-, ValTrainer-): see UpdateAssets.Prefixes.
+            // Current release-asset prefix: see UpdateAssets.Prefixes.
             bool setup = UpdateAssets.Prefixes.Any(p => name.Equals($"{p}-{version}-Setup.exe", StringComparison.OrdinalIgnoreCase));
             bool portable = UpdateAssets.Prefixes.Any(p => name.Equals($"{p}-{version}-Portable.zip", StringComparison.OrdinalIgnoreCase));
             if (setup) { a.SetupUrl = dl; a.SetupSize = size; a.SetupName = name; }
@@ -300,14 +300,12 @@ public sealed class UpdateAssets
     public string? SumsUrl;
 
     /// <summary>
-    /// Prefix of the release files ("&lt;prefix&gt;-&lt;version&gt;-Setup.exe"). It stays "ValTraining" after the rename to
-    /// CA-VAL-AIM on purpose: copies up to 1.17.0 only recognise the ValTraining- / ValTrainer- names, so a release named
-    /// CA-VAL-AIM-… would never reach them through the automatic updater. tools\build-release.ps1 and the release workflow
-    /// use the same prefix. Switch it once most players run 1.18.0 or later (which accept every name in <see cref="Prefixes"/>).
+    /// Prefix of release files ("&lt;prefix&gt;-&lt;version&gt;-Setup.exe"). tools\build-release.ps1
+    /// and the release workflow use the same current prefix.
     /// </summary>
-    public const string ReleasePrefix = "ValTraining";
+    public const string ReleasePrefix = "CA-VAL-AIM";
     /// <summary>Every prefix a release asset may carry: the new name first, then the two older ones.</summary>
-    public static readonly string[] Prefixes = { "CA-VAL-AIM", "ValTraining", "ValTrainer" };
+    public static readonly string[] Prefixes = { "CA-VAL-AIM" };
 
     /// <summary>File name of the release asset used for this copy (any of <see cref="Prefixes"/>).</summary>
     public string AssetName(string version, bool portable) =>
@@ -320,7 +318,6 @@ public sealed class UpdateAssets
     public static bool Trusted(string url, string repo, string? localSource)
     {
         if (url.StartsWith($"https://github.com/{repo}/releases/download/", StringComparison.OrdinalIgnoreCase)) return true;
-        if (url.StartsWith($"https://github.com/{AppInfo.GitHubRepoLegacy}/releases/download/", StringComparison.OrdinalIgnoreCase)) return true;
         if (localSource == null || !Uri.TryCreate(localSource, UriKind.Absolute, out var src) || !Uri.TryCreate(url, UriKind.Absolute, out var u)) return false;
         return u.Scheme == src.Scheme && string.Equals(u.Host, src.Host, StringComparison.OrdinalIgnoreCase) && u.Port == src.Port;
     }

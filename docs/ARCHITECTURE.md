@@ -569,7 +569,7 @@ flowchart TD
 - Runtime and offline collision classification agree on foliage cards versus solid trunks and structural ground blends. The manifest's full-playable-volume clip, nonvisual-level exclusions and occupied-wall trimming keep phantom floors, walls and invisible corners out of the generated set.
 - `MapArt` maps world metres to minimap pixels from valorant-api's own transform; a missing PNG only costs the art, never
   a screen.
-- Releases download the map set from the `maps` pre-release and stop if any of the 13 is missing.
+- Releases download the map set from the current release and stop if any of the 13 is missing.
 
 ---
 
@@ -660,13 +660,13 @@ stateDiagram-v2
 flowchart TD
     A["tools/version.ps1 -Set x.y.z"] --> B["Commit + tag vx.y.z"]
     B --> C["GitHub Actions: release.yml"]
-    C --> D["Download maps.zip<br/>from the maps pre-release"]
+    C --> D["Download maps.zip<br/>from the current release"]
     D --> E{"13 maps present?"}
     E -->|"no"| X["Stop: nothing is published"]
     E -->|"yes"| F["dotnet build + headless import"]
     F --> G["selftest.ps1<br/>coach, smoke, sidecars, dev settings"]
     G --> H["build-release.ps1 + Inno Setup"]
-    H --> I["ValTraining-x.y.z-Setup.exe"]
+    H --> I["CA-VAL-AIM-x.y.z-Setup.exe"]
     I --> J["SHA256SUMS.txt"]
     J --> K["GitHub Release"]
     K --> L["In-app updater"]

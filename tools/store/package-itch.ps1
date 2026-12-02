@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
   [Parameter(Mandatory = $true)][string]$Destination,
-  [string]$SetupPath = "dist-release-2.17.0-itchio\ValTraining-2.17.0-Setup.exe"
+  [string]$SetupPath = "dist-release-2.17.0-itchio\CA-VAL-AIM-2.17.0-Setup.exe"
 )
 Set-StrictMode -Version 2
 $ErrorActionPreference = 'Stop'
@@ -34,12 +34,19 @@ foreach ($video in $campaignConfig.videos) {
 foreach ($name in @('campaign-plan.md', 'verification.md', 'verification.json')) {
   $campaignRequired += RepoPath "dist-store\campaign\$name"
 }
+$youtubeRequired = @(
+  'CA-VAL-AIM-youtube-thumbnail.png',
+  'CA-VAL-AIM-youtube-title.txt',
+  'CA-VAL-AIM-youtube-description.txt',
+  'CA-VAL-AIM-youtube-upload-guide.md',
+  'CA-VAL-AIM-youtube-thumbnail-design.md'
+) | ForEach-Object { RepoPath "dist-store\$_" }
 $required = @(
   $setup,
   (RepoPath 'dist-store\CA-VAL-AIM-trailer.mp4'),
   (RepoPath 'dist-store\CA-VAL-AIM-cover.png'),
   (RepoPath 'dist-store\CA-VAL-AIM-itchio-publishing-guide.docx')
-) + $campaignRequired
+) + $campaignRequired + $youtubeRequired
 foreach ($file in $required) {
   if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { throw "Required delivery file is missing: $file" }
 }
@@ -80,7 +87,7 @@ $galleryDest = Join-Path $dest 'Gallery'
 $campaignDest = Join-Path $dest 'Campaign'
 New-Item -ItemType Directory -Force $dest, $galleryDest, $campaignDest | Out-Null
 $files = @{
-  $setup = (Join-Path $dest 'ValTraining-2.17.0-Setup.exe')
+  $setup = (Join-Path $dest 'CA-VAL-AIM-2.17.0-Setup.exe')
   (RepoPath 'dist-store\CA-VAL-AIM-trailer.mp4') = (Join-Path $dest 'CA-VAL-AIM-trailer.mp4')
   (RepoPath 'dist-store\CA-VAL-AIM-cover.png') = (Join-Path $dest 'CA-VAL-AIM-cover.png')
   (RepoPath 'dist-store\CA-VAL-AIM-itchio-publishing-guide.docx') = (Join-Path $dest 'CA-VAL-AIM-itchio-publishing-guide.docx')
@@ -90,6 +97,9 @@ foreach ($source in $files.Keys) {
   if (-not (Test-Path -LiteralPath $source -PathType Leaf)) { throw "Delivery source is missing: $source" }
   Copy-Item -LiteralPath $source -Destination $files[$source] -Force
 }
+foreach ($source in $youtubeRequired) {
+  Copy-Item -LiteralPath $source -Destination (Join-Path $dest ([System.IO.Path]::GetFileName($source))) -Force
+}
 foreach ($image in $gallery) { Copy-Item -LiteralPath $image.FullName -Destination (Join-Path $galleryDest $image.Name) -Force }
 foreach ($source in $campaignRequired) {
   Copy-Item -LiteralPath $source -Destination (Join-Path $campaignDest ([System.IO.Path]::GetFileName($source))) -Force
@@ -97,13 +107,16 @@ foreach ($source in $campaignRequired) {
 $contents = @'
 CA-VAL-AIM 2.17.0 — itch.io delivery folder
 
-ValTraining-2.17.0-Setup.exe       Windows installer (historical filename kept for updater compatibility)
+CA-VAL-AIM-2.17.0-Setup.exe       Windows installer
 CA-VAL-AIM-trailer.mp4            64.45 s, 1920x1080, 60 fps, English narration and subtitles
 CA-VAL-AIM-trailer.en.srt         Optional English subtitle sidecar
 CA-VAL-AIM-cover.png              630x500 itch.io cover
 Gallery\                         12 real 1280x720 JPEG screenshots
 Campaign\                       Five verified 20 s MP4s, English SRTs, campaign plan and verification reports
 CA-VAL-AIM-itchio-publishing-guide.docx  Paste-ready store fields and publishing checklist
+CA-VAL-AIM-youtube-thumbnail.png    1280x720 YouTube thumbnail with the approved real flick
+CA-VAL-AIM-youtube-description.txt  Title, overview, links, chapters and hashtags
+CA-VAL-AIM-youtube-upload-guide.md  Upload checklist and tags (manual action only)
 SHA256SUMS.txt                    SHA-256 for every delivered file except this checksum list itself
 
 Start in Draft. Do not publish until the final build, media, links and fields have been reviewed.

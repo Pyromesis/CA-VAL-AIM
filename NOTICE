@@ -1,4 +1,4 @@
-CA-VAL-AIM (formerly ValTraining)
+CA-VAL-AIM
 Copyright (C) 2026 Pyromesis and contributors
 
 This program is a modified version of ValTrainer, Copyright (C) 2026 ValTrainer
@@ -10,8 +10,7 @@ https://github.com/Pyromesis/CA-VAL-AIM (the same place the binaries are offered
 The original copyright notice and licence terms above are preserved as required by
 section 5 of the GNU GPL version 3.
 
-Modifications for ValTraining / CA-VAL-AIM (2026): rebranding (ValTraining in
-1.16.1, CA-VAL-AIM in 1.18.0), additional map geometry, sealed collision and a
+Modifications for CA-VAL-AIM (2026): additional map geometry, sealed collision and a
 spawn audit, collision and movement fixes, Vandal/Phantom and full-arsenal weapon
 behaviour, sensitivity tools (including the micro-adjustment Sens Finder),
 reaction-time, tracking, flick, micro and reflex drills, deathmatch bots, a live

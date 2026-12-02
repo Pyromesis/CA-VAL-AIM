@@ -17,7 +17,7 @@ public enum InstallKind
     InstalledUser,
     /// <summary>Installed by Setup for all users (Program Files): the installer needs a UAC prompt.</summary>
     InstalledAdmin,
-    /// <summary>The portable single-file exe (CA-VAL-AIM.exe, or ValTrainer.exe up to 1.17.0): swaps itself.</summary>
+    /// <summary>The portable single-file CA-VAL-AIM.exe: swaps itself.</summary>
     Portable,
 }
 
@@ -55,10 +55,9 @@ public static partial class Updater
                 Kind = admin ? InstallKind.InstalledAdmin : InstallKind.InstalledUser;
                 return null;
             }
-            // data folder next to the exe: the new export name, or the ValTrainer one used up to 2.3
+            // data folder next to the exe: the current export name
             if (File.Exists(Path.ChangeExtension(ExePath, ".pck"))
-                || Directory.Exists(Path.Combine(exeDir, "data_CaValAim_windows_x86_64"))
-                || Directory.Exists(Path.Combine(exeDir, "data_ValTrainer_windows_x86_64")))
+                || Directory.Exists(Path.Combine(exeDir, "data_CaValAim_windows_x86_64")))
             {
                 Kind = InstallKind.Unknown; // e.g. installed by a Setup from before automatic updates
                 return "installed by an older Setup; install the next update by hand once, later ones are automatic";

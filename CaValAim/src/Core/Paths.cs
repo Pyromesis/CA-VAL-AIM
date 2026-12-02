@@ -51,7 +51,6 @@ public static class Paths
         string? firstErr = null;
         foreach (var dir in candidates)
         {
-            MigrateLegacy(dir);
             if (TryCreate(dir, out var err))
             {
                 if (dir != candidates[0])
@@ -66,37 +65,6 @@ public static class Paths
         DataDirProblem = $"No writable data folder ({firstErr}); settings and stats won't be saved";
         Log.Error(DataDirProblem);
         return candidates.Count > 0 ? candidates[0] : Path.Combine(Path.GetTempPath(), "CA-VAL-AIM");
-    }
-
-    /// <summary>
-    /// One-time move of the settings, stats and telemetry a pre-2.4 copy kept in <c>%APPDATA%\ValTrainer</c>: the folder
-    /// is new ("CA-VAL-AIM"), so without this every player would start from zero after updating. Best effort only:
-    /// the old folder is left in place (a rollback still finds its data) and a failure never blocks the new one.
-    /// </summary>
-    static void MigrateLegacy(string dir)
-    {
-        try
-        {
-            if (Path.GetFileName(dir) != "CA-VAL-AIM") return; // only the AppData folders, not Godot's user dir
-            if (Directory.Exists(dir)) return;
-            var parent = Path.GetDirectoryName(dir);
-            if (string.IsNullOrEmpty(parent)) return;
-            var old = Path.Combine(parent, "ValTrainer");
-            if (!Directory.Exists(old)) return;
-            Directory.CreateDirectory(dir);
-            foreach (var file in Directory.EnumerateFiles(old, "*", SearchOption.AllDirectories))
-            {
-                var target = Path.Combine(dir, Path.GetRelativePath(old, file));
-                try
-                {
-                    Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-                    File.Copy(file, target, overwrite: false);
-                }
-                catch { /* one unreadable file must not stop the rest */ }
-            }
-            Log.Info($"Settings and stats moved from {old} to {dir}");
-        }
-        catch (Exception e) { Log.Error($"Couldn't move the old data folder ({e.Message}); starting fresh in {dir}"); }
     }
 
     static bool TryCreate(string dir, out string? error)

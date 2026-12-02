@@ -2,7 +2,7 @@
 
 ## Evidencia aplicada
 
-| Fuente | Hallazgo o método | Decisión en ValTraining |
+| Fuente | Hallazgo o método | Decisión en CA-VAL-AIM |
 | --- | --- | --- |
 | Donovan et al., Statespace Labs, 2022 | Analizaron dos tareas de Aim Lab con 32 jugadores profesionales y semiprofesionales, cuatro de VALORANT. Estudiaron inicio, duración y precisión del gesto bajo un compromiso entre velocidad y exactitud. | Conservar los errores de frenado y el tiempo hasta acertar junto al porcentaje de acierto. Los límites de entrenamiento se calibran en la app. [Estudio](https://doi.org/10.3389/fnhum.2022.979293) |
 | Kinematic markers of skill, PNAS Nexus, 2023 | Las medidas espaciales y temporales de los movimientos capturan aspectos distintos del desempeño. El tiempo entre la última entrada en el blanco y el clic permite estudiar la confirmación final. | Distinguir el primer tiro, la corrección y el resultado final. Comparar tareas equivalentes antes de interpretar la diferencia. [Estudio](https://doi.org/10.1093/pnasnexus/pgad249) |
@@ -35,7 +35,7 @@ La aplicación guarda las rondas localmente. Los archivos de pruebas A/B incluye
 
 ## Sensibilidad
 
-**Perfiles por categoría.** Poly Games documenta que Oblivity cambia la sensibilidad entre rondas, conserva el rendimiento por ajuste y ofrece un desglose por escenario con su propio valor y número de rondas. ValTraining usa las categorías que ya existen en su catálogo, con un perfil editable y un historial por categoría. Los minijuegos cuya mecánica solo exige pulsar al ver u oír una señal carecen de una medición de sensibilidad. [Buscador de Oblivity](https://store.steampowered.com/app/1389990/Oblivity_Find_your_perfect_Sensitivity/?l=english) · [Desglose avanzado por escenario](https://store.steampowered.com/news/posts/?enddate=1657472635&feed=steam_community_announcements)
+**Perfiles por categoría.** Poly Games documenta que Oblivity cambia la sensibilidad entre rondas, conserva el rendimiento por ajuste y ofrece un desglose por escenario con su propio valor y número de rondas. CA-VAL-AIM usa las categorías que ya existen en su catálogo, con un perfil editable y un historial por categoría. Los minijuegos cuya mecánica solo exige pulsar al ver u oír una señal carecen de una medición de sensibilidad. [Buscador de Oblivity](https://store.steampowered.com/app/1389990/Oblivity_Find_your_perfect_Sensitivity/?l=english) · [Desglose avanzado por escenario](https://store.steampowered.com/news/posts/?enddate=1657472635&feed=steam_community_announcements)
 
 Boudaoud, Spjut y Kim encontraron un rango favorable en tiempo de adquisición y rendimiento al variar la sensibilidad de primera persona. El estudio describe el ajuste como una rotación por distancia física y analiza el compromiso entre rapidez y precisión. Por eso cada perfil guarda su DPI, el entrenador muestra cm/360 y un cambio de DPI conserva el giro físico con la conversión `sens nueva = sens guardada × DPI guardado / DPI actual`. El resultado A/B cuenta como confirmado para el DPI que se usó en la prueba. [IEEE Transactions on Games, 2023](https://doi.org/10.1109/TG.2023.3293692)
 

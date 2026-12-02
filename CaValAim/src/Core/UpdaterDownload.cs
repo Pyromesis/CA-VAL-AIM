@@ -111,13 +111,13 @@ public static partial class Updater
                 Outcome = Result.Ok;
                 return;
             }
-            // portable: take the exe (CA-VAL-AIM.exe, or ValTrainer.exe in older zips) out of the verified zip
+            // portable: take CA-VAL-AIM.exe out of the verified zip
             string exeName = $"CA-VAL-AIM-{Version}.exe", exe = Path.Combine(Dir, exeName), tmp = exe + ".tmp";
             try
             {
                 using (var zip = ZipFile.OpenRead(final))
                 {
-                    // CA-VAL-AIM.exe since 1.18.0; ValTrainer.exe in older zips.
+                    // Current CA-VAL-AIM.exe package.
                     var entry = zip.Entries
                         .Where(e => AppInfo.ExeNames.Any(n => e.Name.Equals(n, StringComparison.OrdinalIgnoreCase)))
                         .OrderBy(e => Array.FindIndex(AppInfo.ExeNames, n => e.Name.Equals(n, StringComparison.OrdinalIgnoreCase)))

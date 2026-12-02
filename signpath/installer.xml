@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  SignPath artifact configuration "installer" (slug: installer) for the project ValTrainer.
-  Paste it into SignPath: Project ValTrainer > Artifact configurations > installer > Edit.
+  SignPath artifact configuration "installer" (slug: installer) for the project CA-VAL-AIM.
+  Paste it into SignPath: Project CA-VAL-AIM > Artifact configurations > installer > Edit.
 
   The artifact is the GitHub workflow artifact "unsigned-setup" uploaded by .github/workflows/release.yml: a zip with
-  ValTraining-<version>-Setup.exe (prefix kept for the old updaters), the Inno Setup installer built from the already signed CA-VAL-AIM.exe (see app.xml).
+  CA-VAL-AIM-<version>-Setup.exe (current release prefix), the Inno Setup installer built from the already signed CA-VAL-AIM.exe (see app.xml).
   SignPath can't open Inno Setup installers, so the installer itself is signed as a plain PE file; its product name
   must be "CA-VAL-AIM" and its product version the "version" parameter (x.y.z.0, from project.godot).
 -->
@@ -13,7 +13,7 @@
     <parameter name="version" required="true" />
   </parameters>
   <zip-file>
-    <pe-file path="ValTraining-*-Setup.exe" product-name="CA-VAL-AIM" product-version="${version}">
+    <pe-file path="CA-VAL-AIM-*-Setup.exe" product-name="CA-VAL-AIM" product-version="${version}">
       <authenticode-sign />
     </pe-file>
   </zip-file>
