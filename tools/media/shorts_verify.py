@@ -314,7 +314,7 @@ def write_plan(config: dict, results: list[dict]) -> None:
             "- CA-VAL-AIM is a free, fan-made trainer and is **not affiliated with Riot Games**.",
             "- Video 05 uses actual first-run wizard captures for language, training intent and read-only VALORANT versus standard configuration, followed by real gameplay. Other FPS choices are presented as intent only.",
             "- Each MP4 includes burned English captions, a selectable English `mov_text` subtitle stream, and the matching `.srt` sidecar listed above.",
-            "- Each video has a different original local procedural music track (five styles/seeds in `music/music-manifest.json`), ducked beneath narration. Final audio is stereo AAC at 48 kHz and normalized around −14 LUFS with true peak at or below −1 dBTP.",
+            "- Each video has a different original local cinematic-electronic arrangement (five BPM/seeds in `music/music-manifest.json`), ducked beneath narration. Final audio is stereo AAC at 48 kHz and normalized around −14 LUFS with true peak at or below −1 dBTP.",
             "",
             "## Measured delivery summary",
             "",
