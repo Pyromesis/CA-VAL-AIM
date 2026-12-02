@@ -32,8 +32,8 @@ the real classes, files and screens in `CaValAim/src`.
 ## 1. The system at a glance
 
 CA-VAL-AIM is a self-contained Windows trainer. It reads VALORANT's own configuration (never writes it), runs drills in
-a 3D world, records every run, and turns those recordings into coaching. The only network traffic is the update check
-and the download of a new release.
+a 3D world, records every run, and turns those recordings into coaching. Automatic network traffic is limited to the
+update check/download; hosted AI, local AI downloads and external links require the relevant user opt-in or action.
 
 ```mermaid
 flowchart LR
@@ -54,7 +54,7 @@ flowchart LR
     U -->|"install in place, restart"| APP
 ```
 
-- **Nothing is uploaded.** Settings, stats and telemetry stay in `%APPDATA%\CA-VAL-AIM`.
+- **Nothing is uploaded on its own.** Settings, stats and telemetry stay in `%APPDATA%\CA-VAL-AIM`; an explicitly enabled AI analysis sends only the documented aggregate request to the selected provider.
 - **VALORANT is untouched.** Its files are read to import sensitivity, crosshair, keybinds and display settings.
 - **The map set is not in Git.** Releases carry the 13 maps and the installer is the single download.
 
@@ -724,7 +724,7 @@ flowchart LR
 | Coach, metrics, play-by-play, Sens Lab | `Analysis/Coach.cs`, `RunAnalysis.cs`, `PlayByPlay.cs`, `SensLab.cs`, `LiveCoach.cs` |
 | Game sensitivity conversion models and sources | `Core/GameSensitivity.cs`, `Core/GameSensitivityChecks.cs`, `UI/SensitivityConverterScreen.cs`, `docs/SENSITIVITY_CONVERTER.md` |
 | Academy, preparation guides and cited sources | `Core/Academy.cs`, `Core/PreparationGuide.cs`, `UI/AcademyScreen.cs`, `UI/PreparationScreen.cs`, `CaValAim/CREDITS.md`, `reports/Preparación y entrenamiento de aim.md` |
-| Optional Bolt analysis | `Analysis/NimCoach.cs`, `Analysis/GameplayChecks.cs`, `Game/GameSession.cs`, `UI/Hud.cs`, `UI/SettingsScreen.cs`; opt-in aggregate metrics only, JSON schema + local semantic validation, no chat. Production-enabled keys are stored DPAPI-encrypted per user or read from the environment; disabled by default. |
+| Optional AI analysis | `Analysis/NimCoach.cs`, `Analysis/NimProfileCoach.cs`, `Analysis/ProviderGateway.cs`, `Analysis/LocalModelManager.cs`, `Analysis/GameplayChecks.cs`, `Game/GameSession.cs`, `UI/Hud.cs`, `UI/AiCoachScreen.cs`, `UI/SettingsScreen.cs`; opt-in aggregate metrics only, provider-specific JSON schema + unchanged local semantic validation, no chat. Hosted provider keys have independent DPAPI ciphertexts. Optional Qwen GGUF/llama.cpp downloads are hash-verified and excluded from every package. The Coach tab creates timed playlists through `PlaylistStore.ReplaceRuns` and routes local sensitivity candidates through `PracticeScreen.Compare`. Disabled by default. |
 | Lock-In | `Warmup/*` |
 | Maps, real geometry, minimaps | `World/RealMap.cs`, `Maps/*`, `UI/MapArt.cs` |
 | Rewind | `UI/RewindScreen.cs`, `RewindView3D.cs`, `Game/Replay/*` |

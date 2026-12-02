@@ -132,6 +132,10 @@ public partial class ProfileScreen : ScreenBase
             tag.SizeFlagsVertical = SizeFlags.ShrinkCenter;
             head.AddChild(tag);
         }
+        var ai = Btn("AI", VButton.Look.Select, Main.I.ShowAiCoach, 92, 52, 16);
+        ai.TooltipText = Loc.Spanish ? "Análisis agregado, tareas, playlist y sensibilidad con IA" : "Aggregate AI analysis, tasks, playlist and sensitivity";
+        ai.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        head.AddChild(ai);
         var back = Btn("BACK", VButton.Look.Primary, Main.I.ShowMenu, 180, 52, 22);
         back.SizeFlagsVertical = SizeFlags.ShrinkCenter;
         head.AddChild(back);

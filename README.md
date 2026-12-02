@@ -233,7 +233,11 @@ The Vandal and Phantom patterns are measured from the real sprays ([SprayTrace](
 
 Evaluated runs record mouse input, crosshair path, shots and events to `%APPDATA%\CA-VAL-AIM\telemetry`. Free play saves each evaluated cycle. The coach uses these local records to build the following views.
 
-With a production-enabled NVIDIA key, **Settings → Gameplay → AI ANALYSIS** can add a post-run analysis from **Nemotron 3.5 Bolt E4B**. It is not a chat: the model only receives aggregate metrics and local findings, then returns evidence and structured practice tasks. The local diagnosis, drill allowlists and semantic direction rules reject unsafe advice (including increasing a measured fault), with an offline fallback. The key is entered in Settings and stored **DPAPI-encrypted for the current Windows user**, or read from `NVIDIA_API_KEY`. It is off by default and only requests corrective analysis when the local coach has a measured finding. Development trials stay in `--dev`; production requires a key that explicitly permits it. See [the AI coach integration notes](CaValAim/docs/AI_COACH.md).
+**Settings → Gameplay → AI PROVIDER** selects NVIDIA Bolt, OpenAI, Grok, Anthropic Claude, Google Gemini or local AI. Hosted analysis uses your own key, stored independently and **DPAPI-encrypted for the current Windows user**; provider charges may apply and there is no automatic fallback or paid retry. It is not a chat: the model only receives aggregate metrics and local findings, then returns evidence and structured practice tasks. The local diagnosis, drill allowlists and semantic direction rules reject unsafe advice, with an offline fallback. AI is off by default and post-run requests require a measured local finding. NVIDIA development trials stay in `--dev`; production requires a key that explicitly permits it.
+
+Optional local AI offers **Qwen2.5 0.5B, 1.5B and 7B** GGUF downloads plus a pinned llama.cpp Vulkan runtime. Model parameters, Apache 2.0 licenses, exact sizes and SHA-256 hashes are shown before an explicit download. Nothing is preinstalled, downloads can be cancelled, inference is loopback-only and the game folder must be writable; no elevation bypass or silent AppData substitution is used. See [the AI coach integration notes](CaValAim/docs/AI_COACH.md).
+
+The **AI tab inside Aim Coach** adds an on-demand analysis of the complete aggregate profile: skill ratings, trends, findings, evidence and sensitivity. It creates up to four validated practice tasks and a real timed playlist with their exact minutes. The sensitivity value and direction must match SensAdvisor; trying a candidate opens the existing matched A/B protocol instead of changing settings directly. Requests are never automatic, stale results cannot create plans, and the local Coach remains available offline.
 
 | | |
 |---|---|
@@ -271,8 +275,9 @@ Startup, screens, the drill library and session loop, the aim and weapon model, 
 
 - **Nothing is uploaded on its own.** No account, no analytics, no telemetry leaves your PC.
 - Settings, stats and recordings stay in `%APPDATA%\CA-VAL-AIM`. Delete that folder to reset everything.
-- The only traffic is the update check to `api.github.com` and the download of a new release. Turn updates off in Settings → About and CA-VAL-AIM never goes online on its own.
-- This build has no in-game bug-report relay and no Discord integration. Use the [GitHub issue tracker](https://github.com/Pyromesis/CA-VAL-AIM/issues) for bugs and feature requests.
+- Automatic network traffic is limited to the update check to `api.github.com` and an opted-in release download. Turn updates off in Settings → About. Optional AI analysis, explicit model downloads and external links only connect after your action.
+- This build has no in-game bug-report relay and no Discord integration. Use the [GitHub issue tracker](https://github.com/Pyromesis/CA-VAL-AIM/issues) or email `ca.next.project@gmail.com` for bugs and suggestions. Never include passwords or API keys.
+- **DONATE** in Settings → About opens `https://www.paypal.com/ncp/payment/8MEU93SCEPAGN` in your browser only after you click it. CA-VAL-AIM never initiates or processes a payment.
 
 ## Troubleshooting
 
@@ -281,7 +286,7 @@ Startup, screens, the drill library and session loop, the aim and weapon model, 
 - **Where things are:** settings and stats in `%APPDATA%\CA-VAL-AIM`; logs in `%APPDATA%\Godot\app_userdata\CA-VAL-AIM\logs`. Settings → About opens both and copies your system info.
 - A damaged settings or stats file is kept as `*.corrupt` and the app starts fresh.
 - Numbers use `.` in settings, stats and exports; Spanish sentences use the decimal comma.
-- Still stuck? [Open an issue](https://github.com/Pyromesis/CA-VAL-AIM/issues/new/choose) and attach `godot.log`.
+- Still stuck? [Open an issue](https://github.com/Pyromesis/CA-VAL-AIM/issues/new/choose) and attach `godot.log`, or email `ca.next.project@gmail.com` without API keys or passwords.
 
 ## Building from source
 
@@ -295,9 +300,9 @@ Copyright (C) 2026 Pyromesis and contributors.
 
 CA-VAL-AIM is free software: you can redistribute it and/or modify it under the terms of the **GNU General Public License, version 3 or (at your option) any later version** (SPDX: `GPL-3.0-or-later`). See [LICENSE](LICENSE). It is distributed in the hope that it will be useful, but without any warranty.
 
-CA-VAL-AIM (formerly ValTraining) is a modified version of **ValTrainer** ([idoraz1/ValTrainer](https://github.com/idoraz1/ValTrainer)), copyright (C) 2026 ValTrainer contributors, also under GPL-3.0-or-later. The original copyright notice and GPL terms are preserved in [NOTICE](NOTICE), which the installer ships as `NOTICE.txt`; the modified source is this repository.
+CA-VAL-AIM is an independent, fan-made trainer. It includes modifications derived from **ValTrainer** ([idoraz1/ValTrainer](https://github.com/idoraz1/ValTrainer)), copyright (C) 2026 ValTrainer contributors, under GPL-3.0-or-later. This is a separate project, not an official ValTrainer release or an affiliated product. The original copyright notice and GPL terms are preserved in [NOTICE](NOTICE), which the installer ships as `NOTICE.txt`; the complete modified source is this repository.
 
-All 3D models, textures, skies and recorded sounds are CC0 (public domain), except the official VALORANT map minimaps and the optional extracted map geometry in `maps/` (© Riot Games, not CC0; see [CaValAim/CREDITS.md](CaValAim/CREDITS.md)). The Godot Engine and the bundled .NET runtime are MIT-licensed. CC0 and MIT are compatible with the GPL; the installer includes all notices in `THIRD-PARTY-NOTICES.txt`.
+All 3D models, textures, skies and recorded sounds are CC0 (public domain), except the official VALORANT map minimaps, the optional extracted map geometry in `maps/` and the original flash audio in `assets/audio/flash/originals/` (© Riot Games, not CC0; see [CaValAim/CREDITS.md](CaValAim/CREDITS.md)). The Godot Engine and the bundled .NET runtime are MIT-licensed. CC0 and MIT are compatible with the GPL; the installer includes all notices in `THIRD-PARTY-NOTICES.txt`.
 
 The community routines, guide summaries and glossary definitions are original paraphrases/adaptations of public documents by Voltaic and cartoon, distributed under GPL-3.0-or-later with attribution; see [CaValAim/CREDITS.md](CaValAim/CREDITS.md). They do not imply any endorsement by Voltaic, cartoon, Aim Lab or Kovaak's. CA-VAL-AIM is fan-made and is not endorsed by or affiliated with Riot Games, Voltaic, cartoon, Aim Lab or Kovaak's. VALORANT and its agent and map names are trademarks of Riot Games, Inc.; Aim Lab and Kovaak's are trademarks of their respective owners.
 

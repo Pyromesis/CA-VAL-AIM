@@ -79,6 +79,7 @@ public partial class Main : Node
         }
         // Old builds stored Easy/Normal/Hard; map once onto the 5 rank tiers.
         if (Settings.Tier < 0 || Settings.Tier > 4) Settings.Tier = Settings.Difficulty switch { 0 => 0, 2 => 3, _ => 2 };
+        Settings.TrainingGame = OnboardingCatalog.NormalizeGame(Settings.TrainingGame);
         Reimport();
         Sfx.Volume = Settings.Volume;
         AddChild(new Sfx { Name = "Sfx" });
@@ -168,6 +169,12 @@ public partial class Main : Node
             GetTree().Quit(failures == 0 ? 0 : 1);
             return;
         }
+        if (Dev && args.Contains("--local-model-check"))
+        {
+            int failures = Analysis.LocalModelChecks.Run(line => GD.Print(line));
+            GetTree().Quit(failures == 0 ? 0 : 1);
+            return;
+        }
         if (Dev && args.Contains("--bugreport-test"))
         {
             // Dev self-test (works with --headless): bug report redaction, JSON shape and size limits.
@@ -185,7 +192,7 @@ public partial class Main : Node
         if (Dev && args.Contains("--throw-test")) throwTest = 61; // dev: prove callback/task exceptions reach the log
         WhatsNew.Prepare(Settings);  // "What's new" panel after an update (dev: --whats-new [fromVersion])
         UpdatesPrompt.Prepare(Settings); // opt-in "Check GitHub for new versions?" (dev: --updates-prompt, --updates-consent yes|no)
-        // Support panel disabled in this build: no external donation or chat services.
+        // Automatic support prompts stay disabled: donations and contact open only from explicit Settings actions.
         Updater.Init();              // how this copy updates itself; finishes / gives up on an update started last run
         UpdateCheck.StartupCheck();  // only once the player opted in: at startup and every 6 h (dev: --update-test <version>, --update-source <url>)
         int ti = Array.IndexOf(args, "--tier");
@@ -220,6 +227,8 @@ public partial class Main : Node
             SetScreen(new GameSession(make) { ComparisonSeed = fixtureSeed });
         } // dev "--mode": straight in, as the automated checks expect
         else if (updating) SetScreen(new UpdatingScreen());
+        else if (!Settings.OnboardingCompleted && (Settings.IsNew && !Dev || Dev && args.Contains("--onboarding")))
+            SetScreen(new OnboardingScreen());
         else ShowMenu();
         if (updating) return;
         // Dev-only: "--screen settings|about|stats|sensitivity|converter" opens that screen directly (MenuScreen handles "profile").
@@ -233,6 +242,7 @@ public partial class Main : Node
                 break;
             case "about": SettingsScreen.StartPage = SettingsScreen.Page.About; Callable.From(ShowSettings).CallDeferred(); break;
             case "stats": Callable.From(ShowStats).CallDeferred(); break;
+            case "aicoach" or "ai-coach": Callable.From(ShowAiCoach).CallDeferred(); break;
             case "reaction" or "reactions": Callable.From(ShowReactionStats).CallDeferred(); break;
             case "senslab" or "sens-lab": Callable.From(ShowSensLab).CallDeferred(); break;
             case "sensitivity": Callable.From(ShowSensitivity).CallDeferred(); break;
@@ -252,6 +262,11 @@ public partial class Main : Node
                 Callable.From(ShowRoutines).CallDeferred();
                 break;
         }
+        // Dev-only: open the real matched A/B setup for screenshots; no round starts until its button is pressed.
+        if (Dev && make == null && CmdLine.After("--sens-compare") is { } candidateText
+            && float.TryParse(candidateText, System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture, out float candidate))
+            Callable.From(() => PracticeScreen.Compare(candidate)).CallDeferred();
         // Dev-only: start a built-in community routine straight away (layout and playlist smoke tests).
         if (Dev && CmdLine.After("--play-routine") is { } routineId)
             Callable.From(() =>
@@ -346,6 +361,14 @@ public partial class Main : Node
     public void Reimport()
     {
         float before = Settings.ValorantSens;
+        if (!Settings.UseValorantConfig)
+        {
+            Accounts = new();
+            Valorant = new ValorantProfile { Source = "CA-VAL-AIM standard configuration" };
+            valorantStamp = 0;
+            if (screen is CaValAim.UI.SettingsScreen standardSettings) standardSettings.RefreshAll();
+            return;
+        }
         Accounts = ValorantImporter.FindAccounts();
         var acc = Accounts.FirstOrDefault(a => a.Id == Settings.AccountId) ?? Accounts.FirstOrDefault();
         Valorant = ValorantImporter.Load(acc);
@@ -392,6 +415,45 @@ public partial class Main : Node
     /// <summary>Rifle used by drills that accept either Vandal or Phantom (Spray Control keeps its own).</summary>
     public WeaponKind PrimaryRifle => Settings.PrimaryRifle == 1 ? WeaponKind.Phantom : WeaponKind.Vandal;
 
+    /// <summary>Applies the explicit first-run/configuration-source choice. Standard mode substitutes the built-in
+    /// profile and defaults; import mode reads VALORANT without ever modifying it.</summary>
+    public void ApplyConfigurationChoice()
+    {
+        if (Settings.UseValorantConfig)
+        {
+            Settings.UseSensOverride = false;
+            Settings.EnemyColorOverride = -1;
+            Settings.WindowModeOverride = -1;
+            Settings.MonitorOverride = -1;
+            Settings.VSyncOverride = -1;
+            Settings.FpsCapOverride = -1;
+        }
+        else
+        {
+            Settings.UseSensOverride = true;
+            Settings.SensOverride = .4f;
+            Settings.EnemyColorOverride = 0;
+            Settings.WindowModeOverride = 1;
+            Settings.MonitorOverride = 0;
+            Settings.VSyncOverride = 0;
+            Settings.FpsCapOverride = 0;
+        }
+        Settings.UseFinderCrosshair = false;
+        Reimport();
+        if (!Dev) ApplyDisplay();
+        ApplyFps();
+    }
+
+    /// <summary>Finishes the first-run wizard and persists only the user's explicit choices.</summary>
+    public void CompleteOnboarding()
+    {
+        Settings.Language = Loc.Language;
+        Settings.OnboardingCompleted = true;
+        ApplyConfigurationChoice();
+        Settings.Save();
+        ShowMenu();
+    }
+
     /// <summary>Changes the UI language and saves it. Every screen rebuilds itself on the next frame.</summary>
     public void SetLanguage(string lang)
     {
@@ -423,6 +485,7 @@ public partial class Main : Node
     /// <summary>Reaction times by category (Stats → REACTION TIMES).</summary>
     public void ShowReactionStats() => SetScreen(new ReactionStatsScreen());
     public void ShowProfile() => SetScreen(new ProfileScreen());
+    public void ShowAiCoach() => SetScreen(new AiCoachScreen());
     public void ShowPractice() => SetScreen(new PracticeScreen());
     public void ShowSensLab() => SetScreen(new SensLabScreen());
     /// <summary>Focused current-sensitivity view; the complete laboratory remains <see cref="ShowSensLab"/>.</summary>
@@ -443,7 +506,11 @@ public partial class Main : Node
 
     /// <param name="freePlay">No clock, no score, nothing saved; the drill starts over when its time is up (<see cref="GameSession.FreePlay"/>).</param>
     /// The drill is prepared on the loading screen first (its map's levels load there with a progress bar).
-    public void StartMode(Func<TrainingMode> make, bool freePlay = false) => SetScreen(new LoadingScreen(make, freePlay));
+    public void StartMode(Func<TrainingMode> make, bool freePlay = false)
+    {
+        Analysis.LocalModelManager.StopDefault();
+        SetScreen(new LoadingScreen(make, freePlay));
+    }
 
     public void Quit()
     {
@@ -521,7 +588,7 @@ public partial class Main : Node
         if (valorantPoll >= 2)
         {
             valorantPoll = 0;
-            if (screen is CaValAim.UI.MenuScreen or CaValAim.UI.SettingsScreen && ValorantStamp() != valorantStamp)
+            if (Settings.UseValorantConfig && screen is (CaValAim.UI.MenuScreen or CaValAim.UI.SettingsScreen) && ValorantStamp() != valorantStamp)
             {
                 Reimport();
                 Log.Info($"VALORANT settings changed on disk: re-imported (sens {Valorant.Sensitivity}, custom {Settings.UseSensOverride} {Settings.SensOverride}, crosshair '{Valorant.Crosshair.Name}')");
@@ -559,6 +626,7 @@ public partial class Main : Node
     /// bug report treats the previous session's log without it as a crash and attaches its end too.</summary>
     public override void _ExitTree()
     {
+        Analysis.LocalModelManager.StopDefault();
         MapArt.Clear();
         World.RealMap.ClearPreloaded();
         if (I == this) Log.Info(BugReport.CleanExit);

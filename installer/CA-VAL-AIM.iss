@@ -61,10 +61,10 @@ AppName=CA-VAL-AIM
 AppVersion={#AppVersion}
 AppVerName=CA-VAL-AIM {#AppVersion}
 AppPublisher=Pyromesis
-AppCopyright=Copyright (C) 2026 Pyromesis and contributors. Formerly ValTraining, based on ValTrainer (https://github.com/idoraz1/ValTrainer); see NOTICE.txt. GPL-3.0-or-later.
+AppCopyright=Copyright (C) 2026 Pyromesis and contributors. Independent fan-made trainer; see NOTICE.txt for upstream copyright and license notices. GPL-3.0-or-later.
 #if HasRepo
 AppPublisherURL=https://github.com/{#GitHubRepo}
-AppSupportURL=https://github.com/{#GitHubRepo}/issues
+AppSupportURL=mailto:ca.next.project@gmail.com
 AppUpdatesURL=https://github.com/{#GitHubRepo}/releases
 #endif
 AppComments=Free, fan-made VALORANT-style aim trainer. Not affiliated with Riot Games.
@@ -151,7 +151,7 @@ Type: dirifempty; Name: "{autoprograms}\ValTraining"
 Type: files; Name: "{autodesktop}\ValTraining.lnk"
 
 [Files]
-Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#SourceDir}\*"; DestDir: "{app}"; Excludes: "*.gguf,*.part,local-ai\*"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [INI]
 ; Marker for the in-app updater (see the header); removed by the uninstaller.

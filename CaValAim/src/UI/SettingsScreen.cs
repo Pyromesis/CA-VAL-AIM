@@ -24,7 +24,7 @@ public partial class SettingsScreen : ScreenBase
 
     Page page;
     bool stacked;
-    int updateRev = -1;
+    int updateRev = -1, localRev = -1;
     float copyFlash;
 
     public SettingsScreen()
@@ -138,6 +138,7 @@ public partial class SettingsScreen : ScreenBase
         }
         void Open(Page next) { if (page != next) { page = next; Rebuild(); } }
         updateRev = UpdateCheck.Revision;
+        localRev = ProviderGateway.ProviderFor(St) == "local" ? LocalModelManager.Default.Revision : -1;
         RefreshAll();
     }
 
@@ -146,6 +147,11 @@ public partial class SettingsScreen : ScreenBase
         if (reimportFlash > 0) { reimportFlash -= dt; reimportNote?.QueueRedraw(); }
         if (copyFlash > 0) { copyFlash -= dt; RefreshAll(); }
         if (updateRev != UpdateCheck.Revision) { updateRev = UpdateCheck.Revision; RefreshAll(); }
+        if (ProviderGateway.ProviderFor(St) == "local" && localRev != LocalModelManager.Default.Revision)
+        {
+            localRev = LocalModelManager.Default.Revision;
+            RefreshAll();
+        }
     }
 
     VBoxContainer Column(HBoxContainer cols, string title, string? caption, float ratio)
@@ -180,6 +186,22 @@ public partial class SettingsScreen : ScreenBase
         v.AddChild(Segmented("Interface language", new[] { "ENGLISH", "ESPAÑOL" }, () => St.Language == "es" ? 1 : 0,
             i => App.SetLanguage(i == 1 ? "es" : "en"),
             note: () => "The whole interface changes immediately"));
+        v.AddChild(Spacer(0, 6 * k));
+        v.AddChild(new SectionLabel { Text = L("ENTRENAMIENTO Y CONFIGURACIÓN", "TRAINING AND CONFIGURATION"), K = k });
+        v.AddChild(Selector(L("Juego objetivo", "Training game"), () => OnboardingCatalog.DisplayName(St.TrainingGame), d =>
+        {
+            int index = OnboardingCatalog.Games.ToList().FindIndex(game => game.Id == OnboardingCatalog.NormalizeGame(St.TrainingGame));
+            index = Wrap(index + d, 0, OnboardingCatalog.Games.Count - 1);
+            St.TrainingGame = OnboardingCatalog.Games[index].Id;
+        }, note: () => L("Solo indica tu objetivo; no importa ni simula otros juegos", "Training intent only; it does not import or simulate other games")));
+        v.AddChild(Segmented(L("Origen de la configuración", "Configuration source"), new[] { L("ESTÁNDAR", "STANDARD"), "VALORANT" },
+            () => St.UseValorantConfig ? 1 : 0, i =>
+            {
+                St.UseValorantConfig = i == 1;
+                App.ApplyConfigurationChoice();
+            }, note: () => St.UseValorantConfig
+                ? L("Lectura de sensibilidad, mira, controles y vídeo de VALORANT; nunca los modifica", "Read-only VALORANT sensitivity, crosshair, keybinds and display; never modifies them")
+                : L("Valores predeterminados de CA-VAL-AIM; no lee la configuración de VALORANT", "CA-VAL-AIM defaults; does not read VALORANT configuration")));
     }
 
     void BuildAccount(VBoxContainer v)
@@ -522,44 +544,70 @@ public partial class SettingsScreen : ScreenBase
         v.AddChild(Segmented(L("Consejos durante el ejercicio", "Tips during practice"), new[] { "OFF", "ON" },
             () => St.LiveCoach ? 1 : 0, i => St.LiveCoach = i == 1,
             note: () => L("El resumen y el consejo final aparecen al terminar una ronda evaluada.", "Scored rounds always end with a summary and a tip.")));
+        string ProviderLabel(string id) => id switch
+        {
+            "openai" => "OpenAI", "grok" => "Grok / xAI", "anthropic" => "Anthropic Claude",
+            "gemini" => "Google Gemini", "local" => L("IA local", "Local AI"), _ => "NVIDIA Bolt",
+        };
+        string SelectedProvider() => ProviderGateway.ProviderFor(St);
+        bool HasStoredProviderKey() => St.AiApiKeysProtected.ContainsKey(SelectedProvider())
+            || SelectedProvider() == "nvidia" && !string.IsNullOrWhiteSpace(St.AiApiKeyProtected);
+        v.AddChild(Selector("AI PROVIDER", () => ProviderLabel(SelectedProvider()), d =>
+        {
+            int index = Array.IndexOf(ProviderGateway.ProviderIds, SelectedProvider());
+            index = Wrap(index + d, 0, ProviderGateway.ProviderIds.Length - 1);
+            St.AiProvider = ProviderGateway.ProviderIds[index];
+            St.AiModelOverride = null;
+            Callable.From(Rebuild).CallDeferred();
+        }, note: () => SelectedProvider() == "local"
+            ? L("Sin clave ni nube · descargas solo cuando tú las inicias", "No key or cloud · downloads only when you start them")
+            : $"{ProviderGateway.ModelFor(St, SelectedProvider())} · " + L("tu propia clave · el proveedor puede cobrar", "your own key · provider charges may apply")));
         string keyError = "";
         v.AddChild(Segmented("AI ANALYSIS", new[] { "OFF", "ON" },
             () => St.AiCoachEnabled ? 1 : 0, i => St.AiCoachEnabled = i == 1,
-            note: () => keyError.Length > 0 ? keyError : St.AiCoachEnabled && NimCoach.Available
-                ? !string.IsNullOrWhiteSpace(St.AiApiKeyProtected)
-                    ? L("Clave cifrada guardada · análisis activado", "Encrypted key stored · analysis enabled")
-                    : L("Clave del entorno · análisis activado", "Environment key · analysis enabled")
-                : L("Cifrado por usuario · requiere una clave con permiso de producción", "Encrypted per-user storage · requires a production-enabled key")));
-        var keyRow = HBox(8 * k);
-        keyRow.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        var keyEdit = new LineEdit
+            note: () => keyError.Length > 0 ? keyError : SelectedProvider() == "local"
+                ? L("El modelo y el runtime deben estar descargados y verificados", "The model and runtime must be downloaded and verified")
+                : St.AiCoachEnabled && NimCoach.Available
+                    ? HasStoredProviderKey()
+                        ? L("Clave cifrada por usuario · análisis activado", "Per-user encrypted key · analysis enabled")
+                        : L("Clave del entorno · análisis activado", "Environment key · analysis enabled")
+                    : L("Cifrado DPAPI por usuario de Windows · requiere tu propia clave", "Per-Windows-user DPAPI encryption · requires your own key")));
+        if (SelectedProvider() != "local")
         {
-            PlaceholderText = "nvapi-...", Secret = true, MaxLength = 256,
-            SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 36 * k),
-            TooltipText = L("Pega tu clave de NVIDIA y pulsa Intro o GUARDAR CLAVE", "Paste your NVIDIA key and press Enter or SAVE KEY"),
-        };
-        StyleEdit(keyEdit, k, 16);
-        void SaveKey()
-        {
-            if (NimCoach.StoreApiKey(St, keyEdit.Text))
+            var keyRow = HBox(8 * k);
+            keyRow.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            var keyEdit = new LineEdit
             {
+                PlaceholderText = L("Clave API del proveedor", "Provider API key"), Secret = true, MaxLength = 512,
+                SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 36 * k),
+                TooltipText = L("Pega tu clave y pulsa Intro o GUARDAR CLAVE; nunca se escribe en texto plano", "Paste your key and press Enter or SAVE KEY; it is never written in plaintext"),
+            };
+            StyleEdit(keyEdit, k, 16);
+            void SaveKey()
+            {
+                if (ProviderGateway.StoreApiKey(St, SelectedProvider(), keyEdit.Text))
+                {
+                    keyEdit.Text = "";
+                    keyError = "";
+                    St.AiCoachEnabled = true;
+                }
+                else keyError = L("Introduce una clave válida para el proveedor seleccionado", "Enter a valid key for the selected provider");
+                Changed();
+            }
+            keyEdit.TextSubmitted += _ => { SaveKey(); keyEdit.ReleaseFocus(); };
+            keyRow.AddChild(keyEdit);
+            keyRow.AddChild(Btn(L("GUARDAR CLAVE", "SAVE KEY"), VButton.Look.Secondary, SaveKey, 132, 36, 13));
+            keyRow.AddChild(Btn(L("BORRAR", "CLEAR"), VButton.Look.Ghost, () =>
+            {
+                ProviderGateway.ClearApiKey(St, SelectedProvider());
+                St.AiCoachEnabled = false;
                 keyEdit.Text = "";
                 keyError = "";
-            }
-            else keyError = L("La clave debe empezar por nvapi-", "The key must start with nvapi-");
-            Changed();
+                Changed();
+            }, 92, 36, 13));
+            v.AddChild(keyRow);
         }
-        keyEdit.TextSubmitted += _ => { SaveKey(); keyEdit.ReleaseFocus(); };
-        keyRow.AddChild(keyEdit);
-        keyRow.AddChild(Btn(L("GUARDAR CLAVE", "SAVE KEY"), VButton.Look.Secondary, SaveKey, 132, 36, 13));
-        keyRow.AddChild(Btn(L("BORRAR", "CLEAR"), VButton.Look.Ghost, () =>
-        {
-            NimCoach.ClearApiKey(St);
-            keyEdit.Text = "";
-            keyError = "";
-            Changed();
-        }, 92, 36, 13));
-        v.AddChild(keyRow);
+        else BuildLocalAi(v);
         v.AddChild(Segmented("Weapon hand", new[] { "RIGHT", "LEFT" }, () => St.LeftHandedWeapon ? 1 : 0, i => St.LeftHandedWeapon = i == 1,
             note: () => Main.I.Valorant.Found
                 ? Loc.Spanish
@@ -567,6 +615,71 @@ public partial class SettingsScreen : ScreenBase
                     : $"Applies on next drill · VALORANT uses {(Main.I.Valorant.LeftHanded ? "left" : "right")}"
                 : Loc.Spanish ? "Se aplica en el siguiente ejercicio" : "Applies on next drill"));
 
+    }
+
+    void BuildLocalAi(VBoxContainer v)
+    {
+        float k = K;
+        var manager = LocalModelManager.Default;
+        var tier = LocalModelManager.ParseTier(St.LocalModelTier) ?? LocalModelTier.Light;
+        var model = LocalModelManager.Definition(tier);
+        v.AddChild(Spacer(0, 8 * k));
+        v.AddChild(new SectionLabel { Text = L("IA LOCAL · DESCARGAS OPCIONALES", "LOCAL AI · OPTIONAL DOWNLOADS"), K = k });
+        v.AddChild(Selector(L("Modelo local", "Local model"), () => model.Label, d =>
+        {
+            int next = Wrap((int)tier + d, 0, 2);
+            LocalModelManager.StopDefault();
+            St.LocalModelTier = LocalModelManager.TierId((LocalModelTier)next);
+            Callable.From(Rebuild).CallDeferred();
+        }, note: () => L("Nada está preinstalado · la inferencia vuelve a verificar todo antes de ejecutarse", "Nothing is preinstalled · inference verifies everything again before running")));
+        v.AddChild(NoteRow(() => L(
+            $"{model.Label} · {model.TotalBytes:N0} bytes · {model.LicenseId}\n{string.Join("\n", model.Files.Select(file => $"{file.FileName}\n{file.Size:N0} bytes · SHA-256 {file.Sha256}"))}\nLICENSE: {model.LicenseUrl}",
+            $"{model.Label} · {model.TotalBytes:N0} bytes · {model.LicenseId}\n{string.Join("\n", model.Files.Select(file => $"{file.FileName}\n{file.Size:N0} bytes · SHA-256 {file.Sha256}"))}\nLICENSE: {model.LicenseUrl}")));
+        var runtime = LocalModelManager.RuntimeManifest;
+        v.AddChild(NoteRow(() => $"llama.cpp {runtime.Version} · Vulkan x64 · {runtime.Archive.Size:N0} bytes · {runtime.LicenseId}\nSHA-256 {runtime.Archive.Sha256}\nLICENSE: {runtime.LicenseUrl}"));
+        v.AddChild(NoteRow(() => L($"Carpeta real: {manager.RootDirectory}\nDebe ser escribible; Program Files no se eleva ni se sustituye silenciosamente.",
+            $"Actual folder: {manager.RootDirectory}\nIt must be writable; Program Files is never silently elevated or substituted.")));
+        v.AddChild(NoteRow(() => manager.IsDownloading
+            ? $"{manager.Status} · {manager.Progress:P0}"
+            : manager.Status + (manager.HasModelFiles(tier) && manager.HasRuntimeFiles(runtime)
+                ? L(" · archivos presentes; se comprobarán antes de inferir", " · files present; verified again before inference") : "")));
+        var row = HBox(8 * k);
+        var downloadModel = Btn(L("DESCARGAR MODELO", "DOWNLOAD MODEL"), VButton.Look.Secondary,
+            () => RunLocalDownload(() => manager.DownloadModelAsync(tier)), 224, 38, 12);
+        downloadModel.Disabled = manager.IsDownloading;
+        row.AddChild(downloadModel);
+        var downloadRuntime = Btn(L("DESCARGAR RUNTIME", "DOWNLOAD RUNTIME"), VButton.Look.Secondary,
+            () => RunLocalDownload(() => manager.DownloadRuntimeAsync(runtime)), 224, 38, 12);
+        downloadRuntime.Disabled = manager.IsDownloading;
+        row.AddChild(downloadRuntime);
+        var cancel = Btn(L("CANCELAR", "CANCEL"), VButton.Look.Ghost, manager.CancelDownload, 128, 38, 12);
+        cancel.Disabled = !manager.IsDownloading;
+        row.AddChild(cancel);
+        var delete = Btn(L("BORRAR MODELO", "DELETE MODEL"), VButton.Look.Ghost, () =>
+        {
+            try { manager.DeleteModel(tier); RefreshAll(); } catch (Exception e) { Log.Error($"Cannot delete local model: {e.Message}"); }
+        }, 172, 38, 12);
+        delete.Disabled = manager.IsDownloading || manager.IsServerRunning || !manager.HasModelFiles(tier);
+        row.AddChild(delete);
+        v.AddChild(row);
+        refreshers.Add(() =>
+        {
+            downloadModel.Disabled = downloadRuntime.Disabled = manager.IsDownloading;
+            cancel.Disabled = !manager.IsDownloading;
+            delete.Disabled = manager.IsDownloading || manager.IsServerRunning || !manager.HasModelFiles(tier);
+        });
+    }
+
+    void RunLocalDownload(Func<Task> action)
+    {
+        if (LocalModelManager.Default.IsDownloading) return;
+        Task.Run(async () =>
+        {
+            try { await action().ConfigureAwait(false); }
+            catch (OperationCanceledException) { }
+            catch (Exception e) { Log.Error($"Optional local AI download: {e.Message}"); }
+            finally { Callable.From(RefreshAll).CallDeferred(); }
+        });
     }
 
     void BuildAudio(VBoxContainer v)
@@ -806,6 +919,12 @@ public partial class SettingsScreen : ScreenBase
         help.AddThemeConstantOverride("h_separation", (int)(10 * k));
         help.AddThemeConstantOverride("v_separation", (int)(8 * k));
         help.CustomMinimumSize = new Vector2(0, 52 * k);
+        var donate = Btn(L("DONAR", "DONATE"), VButton.Look.Secondary, () => CommunityLinks.Open(CommunityLinks.PayPalDonate), 132, 40, 17);
+        donate.TooltipText = L("Apoya el proyecto en PayPal, solo si tú decides hacerlo", "Support the project on PayPal, only if you choose to");
+        help.AddChild(donate);
+        var email = Btn(L("ENVIAR BUG", "EMAIL BUG"), VButton.Look.Secondary, () => CommunityLinks.OpenContact(), 152, 40, 17);
+        email.TooltipText = L("Abre tu cliente de correo para informar de un bug o sugerencia; no incluyas claves", "Opens your email client to report a bug or suggestion; do not include keys");
+        help.AddChild(email);
         if (AppInfo.HasRepo)
         {
             var site = Btn("GITHUB PAGE", VButton.Look.Secondary, () => AppInfo.OpenGitHub(AppInfo.RepoUrl), 160, 40, 17);
@@ -829,7 +948,7 @@ public partial class SettingsScreen : ScreenBase
         };
         refreshers.Add(copied.QueueRedraw);
         help.AddChild(copied);
-        v.AddChild(Margins(help, 16 * k, 0, 0, 0)); // lines up with BUY ME A COFFEE
+        v.AddChild(Margins(help, 16 * k, 0, 0, 0)); // aligns project support actions with the update controls
         // Dev-only: "--about-bottom" scrolls the About column down to HELP & FEEDBACK (screenshots).
         if (CmdLine.Dev && CmdLine.Has("--about-bottom") && v.GetParent() is ScrollContainer sc)
             GetTree().CreateTimer(0.5).Timeout += () => { if (IsInstanceValid(sc)) sc.ScrollVertical = (int)sc.GetVScrollBar().MaxValue; };

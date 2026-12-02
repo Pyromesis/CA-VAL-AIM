@@ -1,0 +1,293 @@
+{
+  "campaign": "CA-VAL-AIM vertical English shorts",
+  "voice": "af_heart",
+  "voice_speed": 1.04,
+  "fps": 30,
+  "duration": 20.0,
+  "scene_duration": 4.0,
+  "videos": [
+    {
+      "id": "01",
+      "filename": "01-sensitivity.mp4",
+      "topic": "Sensitivity evidence and matched A/B testing",
+      "music_offset": 0.0,
+      "kicker": "CA-VAL-AIM / SENSITIVITY",
+      "cta": "Run your own matched A/B test.",
+      "post_caption": "Is your sensitivity helping—or just familiar? Run matched A/B rounds in CA-VAL-AIM, compare the evidence, and let your own results guide the next test. Free fan-made trainer; not affiliated with Riot Games.",
+      "hashtags": ["#CAVALAIM", "#AimTraining", "#VALORANT", "#Sensitivity", "#Practice"],
+      "schedule": {"day": 1, "date": "2026-12-01", "time": "18:00 local"},
+      "scenes": [
+        {
+          "source": "11_active_flick.avi",
+          "in": 3.5,
+          "layout": "gameplay",
+          "title": ["YOUR SENS ISN'T BAD", "IT'S UNTESTED"],
+          "info": "STOP GUESSING • TEST MATCHED A/B",
+          "narration": "Your sensitivity is not bad. It is untested."
+        },
+        {
+          "source": "23_sensitivity_compare.avi",
+          "in": 0.5,
+          "layout": "module",
+          "crop": "608:1080:0:0",
+          "title": ["MATCHED A/B", "ROUNDS"],
+          "info": "A VS B • MATCHED ROUNDS",
+          "note_cover": [0, 540, 1080, 90],
+          "note_y": 990,
+          "note": [
+            "Hold fire while following the target.",
+            "Follow its direction changes in one continuous motion",
+            "and keep your hand relaxed."
+          ],
+          "narration": "Run matched A and B rounds in CA-VAL-AIM."
+        },
+        {
+          "source": "12_active_deathmatch.avi",
+          "in": 7.5,
+          "layout": "gameplay",
+          "title": ["ALIGN CONDITIONS", "COMPARE EVIDENCE"],
+          "info": "COMPARE • REVIEW • REPEAT",
+          "narration": "Keep the test conditions aligned, then compare the evidence."
+        },
+        {
+          "source": "08_sensitivity.avi",
+          "in": 3.0,
+          "layout": "module",
+          "crop": "608:1080:1312:0",
+          "title": ["READ THE PATTERN", "TEST AGAIN"],
+          "info": "LET EVIDENCE GUIDE THE SETTINGS",
+          "narration": "Read the measured pattern and let your own results guide the next test."
+        },
+        {
+          "source": "03_drills.avi",
+          "in": 3.0,
+          "layout": "gameplay",
+          "title": ["RUN YOUR OWN", "A/B TEST"],
+          "info": "OPEN SENSITIVITY TESTING • COMPARE A/B",
+          "narration": "Open sensitivity testing and run your A-B comparison."
+        }
+      ]
+    },
+    {
+      "id": "02",
+      "filename": "02-ai-coach.mp4",
+      "topic": "Aggregate Coach and real timed playlists",
+      "music_offset": 12.0,
+      "kicker": "CA-VAL-AIM / COACH",
+      "cta": "Open Coach and build your next playlist.",
+      "post_caption": "What should you train next? Review your aggregate Coach evidence, optionally use AI for focused tasks, and build a real timed playlist for the session. Free fan-made trainer; not affiliated with Riot Games.",
+      "hashtags": ["#CAVALAIM", "#AimCoach", "#AimTraining", "#VALORANT", "#PracticeRoutine"],
+      "schedule": {"day": 3, "date": "2026-12-03", "time": "18:00 local"},
+      "scenes": [
+        {
+          "source": "12_active_deathmatch.avi",
+          "in": 3.5,
+          "layout": "gameplay",
+          "title": ["RANDOM REPS", "DON'T FIX THIS"],
+          "info": "YOUR COACH FINDS THE WEAK SKILL",
+          "narration": "Random reps do not fix weak skills. Your Coach finds them."
+        },
+        {
+          "source": "06_coach.avi",
+          "in": 4.0,
+          "layout": "module",
+          "crop": "608:1080:60:0",
+          "title": ["YOUR AGGREGATE", "RESULTS"],
+          "info": "8-SKILL PROFILE • REAL TELEMETRY",
+          "narration": "Coach reads your aggregate results."
+        },
+        {
+          "source": "07_ai.avi",
+          "in": 2.5,
+          "layout": "module",
+          "crop": "608:1080:60:0",
+          "title": ["OPTIONAL AI", "FOCUSED TASKS"],
+          "info": "AI FEATURES OPTIONAL",
+          "narration": "Optional AI turns evidence into focused tasks."
+        },
+        {
+          "source": "07b_playlist.avi",
+          "in": 1.0,
+          "layout": "module",
+          "crop": "608:1080:520:0",
+          "title": ["REAL TIMED", "PLAYLISTS"],
+          "info": "TASKS + SESSION CLOCK",
+          "narration": "Build real timed playlists and follow the session clock."
+        },
+        {
+          "source": "14_angleclear_start.avi",
+          "in": 6.0,
+          "layout": "gameplay",
+          "title": ["FOLLOW THE CLOCK", "BACK TO BACK"],
+          "info": "REAL DRILL TIMER • START PRACTICE",
+          "narration": "Follow the real drill timer, then build your next playlist in Coach."
+        }
+      ]
+    },
+    {
+      "id": "03",
+      "filename": "03-mechanics.mp4",
+      "topic": "Mechanics, 400+ drills, and 13 maps",
+      "music_offset": 24.0,
+      "kicker": "CA-VAL-AIM / MECHANICS",
+      "cta": "Choose one skill and start your next drill.",
+      "post_caption": "Random reps are not a plan. Explore more than 400 focused drills across 13 detailed maps, then choose one mechanic and give the next rep a purpose. Free fan-made trainer; not affiliated with Riot Games.",
+      "hashtags": ["#CAVALAIM", "#AimTraining", "#FPSMechanics", "#VALORANT", "#Drills"],
+      "schedule": {"day": 5, "date": "2026-12-05", "time": "17:00 local"},
+      "scenes": [
+        {
+          "source": "11_active_flick.avi",
+          "in": 7.5,
+          "layout": "gameplay",
+          "title": ["THIS ANGLE", "GETS YOU KILLED"],
+          "info": "CLEAR ONE ANGLE AT A TIME",
+          "narration": "This angle gets you killed. Clear one threat."
+        },
+        {
+          "source": "21_menu_drills.avi",
+          "in": 1.0,
+          "layout": "module",
+          "crop": "608:1080:672:0",
+          "title": ["400+ FOCUSED", "DRILLS"],
+          "info": "SPEED • PRECISION • CONTROL",
+          "narration": "Train with more than four hundred focused drills."
+        },
+        {
+          "source": "22_map_picker.avi",
+          "in": 1.0,
+          "layout": "mapstack",
+          "title": ["13 DETAILED", "MAPS"],
+          "info": "ANGLE CLEAR • DEATHMATCH",
+          "narration": "Practice across thirteen detailed maps."
+        },
+        {
+          "source": "14_angleclear_start.avi",
+          "in": 6.0,
+          "layout": "gameplay",
+          "title": ["CROSSHAIR • MOVEMENT", "PEEKS • CONTROL"],
+          "info": "MECHANICS, ONE SKILL AT A TIME",
+          "narration": "Build crosshair placement, movement, peeks, and control."
+        },
+        {
+          "source": "14_angleclear_start.avi",
+          "in": 11.0,
+          "layout": "gameplay",
+          "title": ["CHOOSE ONE SKILL", "START A DRILL"],
+          "info": "PICK YOUR NEXT FOCUSED REP",
+          "narration": "Choose one skill and start your next drill."
+        }
+      ]
+    },
+    {
+      "id": "04",
+      "filename": "04-rewind.mp4",
+      "topic": "3D Rewind engagement review",
+      "music_offset": 36.0,
+      "kicker": "CA-VAL-AIM / 3D REWIND",
+      "cta": "Rewind it. Review it. Train it again.",
+      "post_caption": "Wish you could replay where a fight went wrong? Review the engagement in 3D Rewind, follow the timeline, and take the lesson back into training. Free fan-made trainer; not affiliated with Riot Games.",
+      "hashtags": ["#CAVALAIM", "#3DRewind", "#VODReview", "#AimTraining", "#VALORANT"],
+      "schedule": {"day": 8, "date": "2026-12-08", "time": "18:00 local"},
+      "scenes": [
+        {
+          "source": "11_active_flick.avi",
+          "in": 3.5,
+          "layout": "gameplay",
+          "title": ["THAT MISS", "HAS A REASON"],
+          "info": "REWIND THE EXACT ENGAGEMENT",
+          "narration": "That miss has a reason. Rewind it."
+        },
+        {
+          "source": "15_rewind_start.avi",
+          "in": 0.0,
+          "layout": "ui",
+          "title": ["3D REWIND", "THE ENGAGEMENT"],
+          "info": "REAL CAPTURE • REPLAY TIMELINE",
+          "narration": "Three-dimensional Rewind lets you review the engagement."
+        },
+        {
+          "source": "16_rewind_scrub.avi",
+          "in": 0.0,
+          "layout": "ui",
+          "crop": "608:1080:656:0",
+          "title": ["FOLLOW THE", "TIMELINE"],
+          "info": "PAUSE • SCRUB • INSPECT",
+          "narration": "Follow the timeline and inspect a new perspective."
+        },
+        {
+          "source": "17_rewind_zoom.avi",
+          "in": 0.0,
+          "layout": "ui",
+          "title": ["REVIEW WHAT", "HAPPENED"],
+          "info": "3D REVIEW • LEARN THE PLAY",
+          "narration": "Review what happened, then learn from the play."
+        },
+        {
+          "source": "11_active_flick.avi",
+          "in": 11.0,
+          "layout": "gameplay",
+          "title": ["RETRY THE DRILL", "APPLY THE LESSON"],
+          "info": "NEW RUN • NEW EVIDENCE",
+          "narration": "Rewind it. Review it. Train it again."
+        }
+      ]
+    },
+    {
+      "id": "05",
+      "filename": "05-get-started.mp4",
+      "topic": "Free trainer and first-run setup choices",
+      "music_offset": 48.0,
+      "kicker": "CA-VAL-AIM / GET STARTED",
+      "cta": "Download CA-VAL-AIM free and choose your setup.",
+      "post_caption": "Free trainer, your setup: real first-run footage for language, training intent and read-only VALORANT versus standard configuration, followed by real drills. Other FPS choices express intent only. Free fan-made trainer; not affiliated with Riot Games.",
+      "hashtags": ["#CAVALAIM", "#FreeTrainer", "#AimTraining", "#VALORANT", "#GettingStarted"],
+      "schedule": {"day": 10, "date": "2026-12-10", "time": "18:00 local"},
+      "scenes": [
+        {
+          "source": "12_active_deathmatch.avi",
+          "in": 3.5,
+          "layout": "mapcompare",
+          "map_image": "ascent.png",
+          "title": ["VALORANT MAPS", "YOUR PRACTICE MODE"],
+          "info": "RECREATED FOR FOCUSED TRAINING",
+          "narration": "Valorant maps, rebuilt for practice. Choose your setup."
+        },
+        {
+          "source": "18_onboarding_language.avi",
+          "in": 0.0,
+          "layout": "stack",
+          "crop": "608:1080:656:0",
+          "title": ["FIRST RUN", "CHOOSE LANGUAGE"],
+          "info": "ACTUAL WIZARD • ENGLISH / ESPAÑOL",
+          "narration": "On your first run, choose a language."
+        },
+        {
+          "source": "19_onboarding_games.avi",
+          "in": 0.0,
+          "layout": "stack",
+          "crop": "608:1080:656:0",
+          "title": ["CHOOSE YOUR GAME", "TRAINING INTENT"],
+          "info": "8 INTENTS • VALORANT-SPECIALIZED",
+          "narration": "Pick your training intent. Other games express intent only."
+        },
+        {
+          "source": "20_onboarding_source.avi",
+          "in": 0.0,
+          "layout": "stack",
+          "crop": "608:1080:656:0",
+          "title": ["VALORANT / STANDARD", "YOUR SETUP"],
+          "info": "READ-ONLY IMPORT OR APP DEFAULTS",
+          "narration": "Choose read-only VALORANT settings or standard app defaults."
+        },
+        {
+          "source": "11_active_flick.avi",
+          "in": 7.5,
+          "layout": "gameplay",
+          "title": ["DOWNLOAD FREE", "START TRAINING"],
+          "info": "YOUR FIRST SESSION STARTS HERE",
+          "narration": "Download CA-VAL-AIM and make the first session yours."
+        }
+      ]
+    }
+  ]
+}

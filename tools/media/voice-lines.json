@@ -1,0 +1,42 @@
+[
+  {
+    "id": "hook",
+    "text": "Train the way you fight."
+  },
+  {
+    "id": "intro",
+    "text": "CA-VAL-AIM is a free, fan-made trainer for VALORANT, built to turn practice into measurable progress."
+  },
+  {
+    "id": "drills",
+    "text": "Build speed, precision, tracking and control with more than four hundred focused drills."
+  },
+  {
+    "id": "maps",
+    "text": "Take your mechanics onto thirteen detailed maps, from angle clearing to full deathmatches."
+  },
+  {
+    "id": "mechanics",
+    "text": "Learn the fundamentals, then measure every stop, peek and exposure."
+  },
+  {
+    "id": "coach",
+    "text": "Your coach turns real telemetry into an eight-skill profile, clear evidence and practice that targets your weaknesses."
+  },
+  {
+    "id": "ai",
+    "text": "The new AI section analyzes your aggregate performance, creates timed tasks and builds your next playlist."
+  },
+  {
+    "id": "sensitivity",
+    "text": "Compare sensitivity in matched A/B rounds and let results, not guesses, guide your settings."
+  },
+  {
+    "id": "rewind",
+    "text": "Review every engagement in 3D, see what happened and jump back into the exact drill."
+  },
+  {
+    "id": "outro",
+    "text": "One trainer. One plan. Better mechanics. Download CA-VAL-AIM free on itch.io."
+  }
+]

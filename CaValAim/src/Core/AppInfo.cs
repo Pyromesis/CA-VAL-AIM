@@ -98,7 +98,7 @@ public static class AppInfo
         catch (Exception e) { Log.Error($"Couldn't open {url}: {e.Message}"); return false; }
     }
 
-    /// <summary>Community channels. Empty in this build: there is no external support or chat service.</summary>
+    /// <summary>Legacy community channels are empty. PayPal and email use CommunityLinks after explicit user actions.</summary>
     public const string BuyMeACoffeeUrl = "";
     public const string KofiUrl = "";
     public const string DiscordUrl = "";

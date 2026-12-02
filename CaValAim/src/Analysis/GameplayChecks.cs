@@ -455,6 +455,76 @@ static class GameplayChecks
         });
         Check(NimCoach.TryParse(singleInstructionAiJson, aiReview, out _, out _),
             "ai coach: accepts one complete instruction without weakening semantic checks");
+        foreach (string code in new[] { "JITTER", "TRACK_BEHIND", "TRACK_OVERRUN" })
+        {
+            var trackingReview = new RunReview();
+            trackingReview.Issues.Add(new Diagnosis(code, Skill.Tracking, Severity.Major, "Tracking", "Measured", "",
+                Array.Empty<string>(), new[] { "tracking" }, 30));
+            Check(NimCoach.BadDirection(trackingReview, "Reduce time on target")
+                && NimCoach.BadDirection(trackingReview, "Use less time on target")
+                && NimCoach.BadDirection(trackingReview, "Reduce el tiempo en blanco")
+                && NimCoach.BadDirection(trackingReview, "Mantén menos tiempo en blanco")
+                && !NimCoach.BadDirection(trackingReview, "Increase time on target")
+                && !NimCoach.BadDirection(trackingReview, "Aumenta tu tiempo en blanco"),
+                $"ai coach directions: {code} never recommends less target contact in English or Spanish");
+        }
+        var overReview = new RunReview();
+        overReview.Issues.Add(new Diagnosis("OVERFLICK", Skill.Flicking, Severity.Major, "Overshoot", "Measured", "",
+            Array.Empty<string>(), new[] { "flick" }, 30));
+        Check(NimCoach.BadDirection(overReview, "Increase overshoot") && NimCoach.BadDirection(overReview, "Aumentar sobrepasos")
+            && !NimCoach.BadDirection(overReview, "Reduce overshoot and improve braking"),
+            "ai coach directions: overshoot advice must reduce rather than increase the measured fault");
+        var underReview = new RunReview();
+        underReview.Issues.Add(new Diagnosis("UNDERFLICK", Skill.Flicking, Severity.Major, "Undershoot", "Measured", "",
+            Array.Empty<string>(), new[] { "flick" }, 30));
+        Check(NimCoach.BadDirection(underReview, "Increase undershoot") && NimCoach.BadDirection(underReview, "Stop shorter")
+            && NimCoach.BadDirection(underReview, "Haz movimientos más cortos") && !NimCoach.BadDirection(underReview, "Complete the first motion"),
+            "ai coach directions: undershoot advice must complete rather than shorten the first motion");
+
+        var aiProfile = UI.CoachFake.Profile("full", .21f, 800);
+        string ProfileAiJson(string[] drills, string evidence = "sens.recommended: 0.19", string direction = "lower",
+            float sens = .19f, int minutes = 8) => JsonSerializer.Serialize(new
+            {
+                summary = "Your flicks overshoot and braking needs work; use measured repetitions to improve control.",
+                evidence = new[] { evidence },
+                tasks = drills.Select(drill => new
+                {
+                    drill, minutes, reason = "Improve braking with measured repetitions.",
+                    instructions = new[] { "Brake early and confirm the target before clicking." },
+                }).ToArray(),
+                sensitivity = new { direction, sens, reason = "The measured local candidate supports this recommendation." },
+            });
+        Check(NimProfileCoach.TryParse(ProfileAiJson(new[] { "flick" }), aiProfile, out var validProfileAi, out _)
+            && validProfileAi?.Tasks.Length == 1 && validProfileAi.Sensitivity.Direction == "lower"
+            && NimProfileCoach.PlaylistRuns(validProfileAi).Single() is { Key: "flick", Minutes: 8 } run
+            && run.Recoil == (CoachPlan.RecoilFor("flick").Advice == RecoilAdvice.On),
+            "ai profile: accepts measured analysis and preserves exact task minutes for its playlist");
+        Check(!NimProfileCoach.TryParse(ProfileAiJson(new[] { "flick" }, evidence: "sens.recommended: 0.01"), aiProfile, out _, out _)
+            && !NimProfileCoach.TryParse(ProfileAiJson(new[] { "unknown_drill" }), aiProfile, out _, out _),
+            "ai profile: rejects fabricated evidence and drills outside the local plan");
+        Check(!NimProfileCoach.TryParse(ProfileAiJson(new[] { "flick" }, sens: .17f), aiProfile, out _, out _)
+            && !NimProfileCoach.TryParse(ProfileAiJson(new[] { "flick" }, sens: .1901f), aiProfile, out _, out _)
+            && !NimProfileCoach.TryParse(ProfileAiJson(new[] { "flick" }, sens: .1905f), aiProfile, out _, out _)
+            && !NimProfileCoach.TryParse(ProfileAiJson(new[] { "flick" }, sens: .1899f), aiProfile, out _, out _)
+            && !NimProfileCoach.TryParse(ProfileAiJson(new[] { "flick" }, direction: "higher"), aiProfile, out _, out _),
+            "ai profile: rejects sensitivity values and directions not exactly supported by SensAdvisor");
+        Check(!NimProfileCoach.TryParse(ProfileAiJson(new[] { "flick", "peek", "tracking", "counterstrafe", "gridshot" }),
+                aiProfile, out _, out _)
+            && !NimProfileCoach.TryParse(ProfileAiJson(new[] { "flick", "peek", "tracking", "counterstrafe" }, minutes: 15),
+                aiProfile, out _, out _),
+            "ai profile: rejects more than four tasks and playlists over 45 minutes");
+        string profileRequest = JsonSerializer.Serialize(NimProfileCoach.BuildRequest(aiProfile));
+        Check(profileRequest.Contains(NimCoach.Model, StringComparison.Ordinal) && profileRequest.Contains("sens.recommended", StringComparison.Ordinal)
+            && profileRequest.Contains("sensitivity", StringComparison.Ordinal) && profileRequest.Contains("json_schema", StringComparison.Ordinal)
+            && !profileRequest.Contains("frames", StringComparison.OrdinalIgnoreCase) && !profileRequest.Contains("account", StringComparison.OrdinalIgnoreCase),
+            "ai profile: request includes the complete aggregate and sensitivity schema without raw or account data");
+        var keepSensProfile = UI.CoachFake.Profile("partial", .35f, 800);
+        keepSensProfile.SensLab = new SensLabData { CurrentSens = .35f, Dpi = 800 };
+        Check(NimProfileCoach.TryParse(ProfileAiJson(new[] { "flick" }, evidence: "skill.flicking.tier: 1.62", direction: "keep", sens: .35f),
+                keepSensProfile, out _, out _)
+            && !NimProfileCoach.TryParse(ProfileAiJson(new[] { "flick" }, evidence: "skill.flicking.tier: 1.62", sens: .19f),
+                keepSensProfile, out _, out _),
+            "ai profile: keeps current sensitivity without a local candidate and rejects an invented one");
 
         var reactionRun = new RunTelemetry { Mode = "reaction", Duration = 1 };
         reactionRun.Events.Add(new TelemetryEvent(0.8f, "reaction", 420));

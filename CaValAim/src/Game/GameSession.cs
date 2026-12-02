@@ -259,6 +259,13 @@ public partial class GameSession : Node3D, IGame
         layer.AddChild(Blind);
         hud = new Hud(this);
         layer.AddChild(hud);
+        // Store/cover captures only: keep the real rendered world and weapon, remove interface overlays.
+        if (Main.I.Dev && CmdLine.Has("--cinematic"))
+        {
+            adsSight.Visible = false;
+            crosshair.Visible = false;
+            hud.Visible = false;
+        }
 
         if (Main.I.Dev && OnFinished == null && !Demo) DevRoutineArgs();
         Restart();

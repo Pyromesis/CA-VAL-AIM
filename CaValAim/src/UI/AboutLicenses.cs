@@ -8,7 +8,7 @@ namespace CaValAim.UI;
 /// The open-source notices shown in Settings → About → Licenses, and written by <c>--dev --print-licenses &lt;file&gt;</c>
 /// (tools\build-release.ps1 builds THIRD-PARTY-NOTICES.txt from it): CA-VAL-AIM's GPL-3.0 notice, the Godot Engine
 /// license, copyright and license texts of Godot's third-party components (straight from the engine, so they always
-/// match the shipped build), the .NET runtime license and the CC0 asset credits (res://CREDITS.md).
+/// match the shipped build), the .NET runtime license and asset/AI credits with exceptions (res://CREDITS.md).
 /// </summary>
 public static class AboutLicenses
 {
@@ -23,8 +23,9 @@ public static class AboutLicenses
         "for more details.\n\n" +
         "You should have received a copy of the GNU General Public License along with this program (LICENSE.txt next " +
         "to the executable). If not, see <https://www.gnu.org/licenses/>.\n\n" +
-        "This build is based on the open-source ValTrainer project, copyright (C) 2026 ValTrainer contributors\n" +
-        "(https://github.com/idoraz1/ValTrainer). The original copyright notices and license terms are preserved in\n" +
+        "CA-VAL-AIM is an independent project that includes modifications derived from the open-source ValTrainer project,\n" +
+        "copyright (C) 2026 ValTrainer contributors (https://github.com/idoraz1/ValTrainer). This does not imply affiliation\n" +
+        "with or endorsement by the upstream authors. The original copyright notices and license terms are preserved in\n" +
         "NOTICE.txt next to the executable (NOTICE in the source repository).\n\n" +
         "CA-VAL-AIM is not affiliated with or endorsed by Riot Games. VALORANT is a trademark of Riot Games, Inc. " +
         "The optional maps folder contains Riot Games assets extracted for interoperability and is not covered by " +
@@ -56,7 +57,7 @@ public static class AboutLicenses
         "title and URL, and every research source, is credited in CREDITS.md and next to the relevant lesson. Videos and " +
         "documents are not bundled, downloaded, embedded or redistributed, and no endorsement or permission to copy is implied.\n\n" +
         "LEGAL\n" +
-        "CA-VAL-AIM is a free, non-commercial fan project. It is not affiliated with or endorsed by Riot Games, " +
+        "CA-VAL-AIM is a free fan project with optional donations and no purchase requirement. It is not affiliated with or endorsed by Riot Games, " +
         "Voltaic, Aim Lab, Kovaak's or cartoon. VALORANT is a trademark of Riot Games, Inc. Aim Lab and Kovaak's are " +
         "trademarks of their respective owners; their software is not included and the external share codes only work " +
         "in those products. All trademarks remain the property of their owners.\n\n" +
@@ -132,7 +133,7 @@ public static class AboutLicenses
         sb.Append("\n\nThe .NET runtime includes third-party components; their notices are in THIRD-PARTY-NOTICES.txt next to " +
                   "CA-VAL-AIM.exe and at https://github.com/dotnet/runtime/blob/main/THIRD-PARTY-NOTICES.TXT");
 
-        Heading(Part.Assets, "MODELS, TEXTURES AND SOUNDS — CC0 1.0 (PUBLIC DOMAIN)");
+        Heading(Part.Assets, "ASSET CREDITS AND LICENSES — CC0 EXCEPT WHERE STATED");
         sb.Append(Credits());
         text = sb.ToString();
     }

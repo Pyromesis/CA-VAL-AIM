@@ -1214,11 +1214,12 @@ public partial class RoutinesScreen : ScreenBase
 
         v.AddChild(new MRule());
         v.AddChild(CreditsBlock(L("OTHER CREDITS", "OTROS CRÉDITOS"), k,
-            L("CA-VAL-AIM is based on the open-source ValTrainer project (GPL-3.0): the original notice is in NOTICE and the modified source is on GitHub. Engine: Godot (MIT). Models, textures, sounds and map assets have their own credits in CREDITS.md and Settings → About → Licenses. The RAMP warm-up is by MiniGods and is recommended by cartoon's guide.",
-                "CA-VAL-AIM se basa en el proyecto open source ValTrainer (GPL-3.0): el aviso original está en NOTICE y el código modificado en GitHub. Motor: Godot (MIT). Modelos, texturas, sonidos y assets de mapas tienen sus créditos en CREDITS.md y en Ajustes → Acerca de → Licencias. El RAMP warm-up es de MiniGods y lo recomienda la guía de cartoon."),
+            L("CA-VAL-AIM is an independent project with modifications derived from the open-source ValTrainer project (GPL-3.0): the original notice is in NOTICE and the complete modified source is on GitHub. No affiliation or endorsement is implied. Engine: Godot (MIT). Models, textures, sounds and map assets have their own credits in CREDITS.md and Settings → About → Licenses. The RAMP warm-up is by MiniGods and is recommended by cartoon's guide.",
+                "CA-VAL-AIM es un proyecto independiente con modificaciones derivadas del proyecto open source ValTrainer (GPL-3.0): el aviso original está en NOTICE y todo el código modificado en GitHub. No implica afiliación ni respaldo. Motor: Godot (MIT). Modelos, texturas, sonidos y assets de mapas tienen sus créditos en CREDITS.md y en Ajustes → Acerca de → Licencias. El RAMP warm-up es de MiniGods y lo recomienda la guía de cartoon."),
             new[]
             {
-                ("VALTRAINER (GPL-3.0)", AppInfo.RepoUrl),
+                ("CA-VAL-AIM SOURCE", CommunityLinks.ProjectSource),
+                ("ORIGINAL VALTRAINER NOTICE", CommunityLinks.ValTrainerSource),
                 (L("MINIGODS", "MINIGODS"), CommunityLinks.Minigod),
             }));
 
@@ -1226,8 +1227,8 @@ public partial class RoutinesScreen : ScreenBase
         var legal = new VPanel { K = k, Title = L("LEGAL", "LEGAL"), Pad = 16 };
         var lv = VBox(5 * k);
         lv.AddChild(Para(L(
-            "CA-VAL-AIM is a free, non-commercial fan project. It is not affiliated with, sponsored by or endorsed by Riot Games, Voltaic, Aim Lab, Kovaak's or cartoon.",
-            "CA-VAL-AIM es un proyecto fan gratuito y no comercial. No está afiliado, patrocinado ni respaldado por Riot Games, Voltaic, Aim Lab, Kovaak's ni cartoon."), 11.5f, UiTheme.TextSoft));
+            "CA-VAL-AIM is a free fan project with optional donations and no purchase requirement. It is not affiliated with, sponsored by or endorsed by Riot Games, Voltaic, Aim Lab, Kovaak's or cartoon.",
+            "CA-VAL-AIM es un proyecto fan gratuito con donaciones opcionales y sin compra obligatoria. No está afiliado, patrocinado ni respaldado por Riot Games, Voltaic, Aim Lab, Kovaak's ni cartoon."), 11.5f, UiTheme.TextSoft));
         lv.AddChild(Para(L(
             "VALORANT is a trademark of Riot Games, Inc. Aim Lab and Kovaak's are trademarks of their respective owners; their software is not included. Voltaic, cartoon and the other creators are credited by name, and their documents, scenario lists and share codes remain their property.",
             "VALORANT es una marca de Riot Games, Inc. Aim Lab y Kovaak's son marcas de sus respectivos titulares; su software no está incluido. Voltaic, cartoon y el resto de creadores aparecen acreditados por su nombre, y sus documentos, listas de escenarios y códigos siguen siendo de su propiedad."), 11.5f, UiTheme.TextSoft));

@@ -1,6 +1,6 @@
 # Contributing to CA-VAL-AIM
 
-CA-VAL-AIM was called ValTraining up to 1.17.0. Thanks for helping! Bug reports, drill ideas, tuning data and code are welcome.
+CA-VAL-AIM was called ValTraining up to 1.17.0. Thanks for helping! Bug reports, drill ideas, tuning data and code are welcome through GitHub or `ca.next.project@gmail.com` (never include passwords or API keys).
 
 ## Project rules
 
@@ -14,12 +14,13 @@ CA-VAL-AIM was called ValTraining up to 1.17.0. Thanks for helping! Bug reports,
 3. **Dev runs never write user data.** Anything started with `--dev` must not write settings, stats or telemetry to the
    player's data folder (`%APPDATA%\CA-VAL-AIM`). Tests that need saving use `--dev --data-dir <temp folder>
    --write-data`.
-4. **Nothing leaves the PC** except the optional update check to `api.github.com` and the download of a newer release
-   from this project's GitHub Releases. There is no analytics, telemetry upload, in-app bug relay or Discord integration.
-   A separate **opt-in NVIDIA Bolt integration** may send aggregate run metrics to `integrate.api.nvidia.com`;
-   it never sends raw frames, replays, account data or VALORANT configuration and is disabled by default. Production use
-   requires a user-provided key with production permission. Development trials must stay in `--dev`. Keys can come from
-   `NVIDIA_API_KEY` or a DPAPI-encrypted field in Settings, never from source or logs.
+4. **Nothing leaves the PC on its own** except the optional update check/download from this project's GitHub Releases.
+   There is no analytics, telemetry upload, in-app bug relay or Discord integration. Explicit external links, email,
+   local-model downloads and opt-in AI analysis are separate user actions. Hosted AI may send the documented aggregate
+   request to the selected NVIDIA/OpenAI/xAI/Anthropic/Google endpoint, never raw frames, replays, account data or
+   VALORANT configuration. UI-entered keys have independent per-user DPAPI ciphertexts; environment fallbacks are
+   session-only and keys never belong in source or logs. Local GGUF/runtime downloads are explicit, hash-verified and
+   must stay in the git-ignored, release-excluded `local-ai` folder.
 5. **Stay compatible.** Settings and stats files from older versions must keep loading. If that is impossible, it is a
    MAJOR version.
 
@@ -29,6 +30,7 @@ CA-VAL-AIM was called ValTraining up to 1.17.0. Thanks for helping! Bug reports,
 - **Godot 4.7.2 .NET** from <https://godotengine.org/download/archive/4.7.2-stable/>. Unzip it into `tools\godot\` or set
   the `GODOT` environment variable to the `..._console.exe`.
 - **.NET 8 SDK** (or newer): <https://dotnet.microsoft.com/download/dotnet/8.0>.
+- Optional local AI payloads are never prerequisites and must never enter Git or release staging. The release script rejects `*.gguf`, `*.part` and `local-ai` content.
 - For release builds only: the Godot 4.7.2 .NET **export templates** and **Inno Setup 6**
   (<https://jrsoftware.org/isdl.php>, or unpacked into `tools\innosetup\`).
 
@@ -137,7 +139,7 @@ itself if a release carries a `-Portable.zip`; otherwise it shows the update and
 
 ## Code signing
 
-This fork is not code-signed. Windows SmartScreen may warn about new downloads; publish SHA-256 checksums in
+This project is not code-signed. Windows SmartScreen may warn about new downloads; publish SHA-256 checksums in
 `SHA256SUMS.txt` so players can verify their download. Do not enable the upstream SignPath configuration unless you
 operate your own signing project.
 

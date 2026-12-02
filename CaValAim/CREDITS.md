@@ -2,16 +2,29 @@
 
 CA-VAL-AIM (formerly ValTraining) is a fan-made aim/movement trainer and is not affiliated with or endorsed by Riot Games, Voltaic, Aim Lab, Kovaak's or cartoon. The 3D blockout geometry, UI and textures are original or CC0. The map minimap images in `assets/maps/`, the optional extracted map geometry in the release's `maps/` folder, and the original flash audio described below are official VALORANT assets, © Riot Games. They remain Riot Games' property; Riot's Fan Content Policy does not grant rights to extracted game assets. They are **not** CC0 and **not** covered by the GNU GPL. Deleting the map folders restores blockout maps; deleting the original flash sound set restores synthesized cues.
 
-Except for the original flash audio described below, every other third-party asset bundled in `assets/` is released under **CC0 1.0 Universal (public domain)**: <https://creativecommons.org/publicdomain/zero/1.0/>.
+Except for the official minimaps, extracted map geometry and original flash audio identified above, every other third-party asset bundled in `assets/` is released under **CC0 1.0 Universal (public domain)**: <https://creativecommons.org/publicdomain/zero/1.0/>.
 Credit is not required, but these creators deserve it. Thank you!
 
 ## Optional hosted AI
 
-- **Nemotron 3.5 Bolt E4B** — NVIDIA Corporation. Optional hosted inference only; the model is not bundled in the app or release. Model/API: <https://build.nvidia.com/nvidia/nemotron-3.5-bolt-e4b>. License: OpenMDW 1.1 <https://github.com/OpenMDW/OpenMDW/blob/main/1.1/LICENSE.OpenMDW-1.1>. API use requires the user's own key and production permission; development trials remain development-only.
+Hosted inference is optional, uses the player's own key and runs only after an explicit analysis action (or the enabled post-run review). No hosted model is bundled. Provider charges and terms are the player's responsibility; there is no automatic provider fallback or paid retry. NVIDIA, OpenAI, xAI, Anthropic and Google do not endorse or affiliate with CA-VAL-AIM.
 
-## Upstream project
+- **Nemotron 3.5 Bolt E4B** — NVIDIA Corporation. Model/API: <https://build.nvidia.com/nvidia/nemotron-3.5-bolt-e4b>. License: OpenMDW 1.1 <https://github.com/OpenMDW/OpenMDW/blob/main/1.1/LICENSE.OpenMDW-1.1>. API use requires a key with production permission; development trials remain development-only.
+- **GPT-6 Luna** — OpenAI. API/model: <https://platform.openai.com/docs/models/gpt-6-luna>. OpenAI API terms: <https://openai.com/policies/service-terms/>.
+- **Grok 4.3** — xAI. API/model catalog: <https://docs.x.ai/docs/models>. xAI terms: <https://x.ai/legal/terms-of-service>.
+- **Claude Haiku 5.5** — Anthropic. API/model: <https://platform.claude.com/docs/en/models/haiku-5-5/overview>. Anthropic commercial terms: <https://www.anthropic.com/legal/commercial-terms>.
+- **Gemini 3.8 Flash** — Google. API/model catalog: <https://ai.google.dev/gemini-api/docs/models>. Gemini API terms: <https://ai.google.dev/gemini-api/terms>.
 
-CA-VAL-AIM is a modified version of **ValTrainer** (<https://github.com/idoraz1/ValTrainer>), copyright (C) 2026
+## Optional local AI downloads
+
+Nothing in this section is preinstalled or included in the installer. After an explicit download action, CA-VAL-AIM verifies the exact byte count and SHA-256 before installation and downloads the corresponding license beside the files.
+
+- **Qwen2.5 Instruct 0.5B, 1.5B and 7B, Q4_K_M GGUF** — Qwen Team / Alibaba. Official repositories: <https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF>, <https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF> and <https://huggingface.co/Qwen/Qwen2.5-7B-Instruct-GGUF>. These three model releases use **Apache License 2.0**; their upstream LICENSE files accompany each download. Qwen and Alibaba do not endorse CA-VAL-AIM.
+- **llama.cpp b12868** — ggml-org and contributors, **MIT License**. Source/release: <https://github.com/ggml-org/llama.cpp/releases/tag/b12868>. The optional Windows x64 Vulkan runtime is downloaded separately and its license is retained beside it.
+
+## Upstream copyright notice
+
+CA-VAL-AIM is an independent project that includes modifications derived from **ValTrainer** (<https://github.com/idoraz1/ValTrainer>), copyright (C) 2026
 ValTrainer contributors, licensed under the GNU GPL version 3 or later. The original notice is preserved in
 [`../NOTICE`](../NOTICE) (shipped as `NOTICE.txt` next to the executable); the modified source is
 <https://github.com/Pyromesis/CA-VAL-AIM>.
@@ -19,7 +32,7 @@ ValTrainer contributors, licensed under the GNU GPL version 3 or later. The orig
 ## Map minimaps and extracted geometry
 `assets/maps/*.png` are the official VALORANT minimaps for all 13 maps (source: valorant-api.com). They are used only to draw the map picker, the countdown briefing and the in-game minimap. These files are © Riot Games and are not covered by the CC0 licence above.
 
-The release packages also include a `maps/` folder with extracted VALORANT geometry, textures, collision data and manifests for all 13 maps (Ascent, Bind, Breeze, Corrode, Fracture, Haven, Icebox, Lotus, Pearl, Split, Summit, Sunset and Abyss). These files are © Riot Games, are not covered by the CC0 licence or the GNU GPL, and are included only in the release binaries (not in the Git repository) for interoperability in this free, non-commercial fan project. Delete `maps/` to fall back to the blockout maps.
+The release packages also include a `maps/` folder with extracted VALORANT geometry, textures, collision data and manifests for all 13 maps (Ascent, Bind, Breeze, Corrode, Fracture, Haven, Icebox, Lotus, Pearl, Split, Summit, Sunset and Abyss). These files are © Riot Games, are not covered by the CC0 licence or the GNU GPL, and are included only in the release binaries (not in the Git repository) for interoperability in this free fan project with optional donations and no purchase requirement. Delete `maps/` to fall back to the blockout maps.
 
 ## Spray pattern data
 

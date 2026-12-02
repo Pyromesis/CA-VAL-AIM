@@ -1,5 +1,15 @@
 # Registro de cambios
 
+## [2.17.0] - 2026-11-30
+
+### Añadido
+
+- Un asistente de primer inicio selecciona **español/inglés**, el **juego de entrenamiento** (VALORANT, CS2, Apex, Overwatch 2, Fortnite, Call of Duty, Rainbow Six Siege u otro FPS) y si se usa la **configuración de VALORANT en solo lectura o los valores estándar de la app**. Los ajustes existentes no muestran el asistente y ambas opciones se pueden editar después. Otros juegos solo indican el objetivo de entrenamiento; nunca se importan ni se simulan.
+- Una pestaña dedicada de **IA dentro del Coach** analiza bajo demanda todo el perfil agregado. Devuelve evidencia validada y hasta cuatro tareas seguras, crea una playlist real conservando los minutos de cada tarea y explica la candidata de sensibilidad local. Los cambios de sensibilidad requieren el flujo A/B equivalente existente, los resultados obsoletos no pueden crear planes y el Coach local sigue disponible sin conexión.
+- Puedes elegir **NVIDIA, OpenAI, Grok, Anthropic Claude o Google Gemini** para el análisis alojado. Cada proveedor tiene una clave cifrada con DPAPI independiente, un modelo predeterminado documentado y solicitudes estructuradas específicas; no hay fallback automático ni reintentos de pago. Los ajustes NVIDIA existentes siguen siendo compatibles.
+- La **IA local** opcional ofrece descargas Qwen2.5 de 0.5B, 1.5B y 7B con parámetros, licencias Apache 2.0, tamaños exactos y hashes SHA-256. Un runtime Vulkan de llama.cpp verificado aparte ejecuta inferencia solo en loopback. Nada viene preinstalado, las descargas exigen una acción explícita y se pueden cancelar, y las instalaciones de solo lectura explican el requisito de carpeta escribible sin eludir la elevación.
+- El menú principal y Configuración → Acerca de incluyen **DONAR** (la página fija de PayPal solo se abre al pulsar; la app nunca inicia pagos), y Configuración también incluye **ENVIAR BUG** para `ca.next.project@gmail.com`. El botón de actualización del menú es más grande y siempre ofrece **BUSCAR ACTUALIZACIÓN** en lugar del texto pasivo «Al día». La presentación pública ya no llama fork al proyecto, pero conserva intactos los avisos exigidos de copyright/GPL de ValTrainer y las cadenas históricas de compatibilidad.
+
 ## [2.16.0] - 2026-11-29
 
 ### Añadido

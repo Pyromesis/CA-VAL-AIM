@@ -5,7 +5,8 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks for reporting! Please search the [existing issues](../issues?q=is%3Aissue) first.
+        Thanks for reporting! Please search the [existing issues](../issues?q=is%3Aissue) first. If you cannot use GitHub,
+        email `ca.next.project@gmail.com` instead; never include passwords or API keys.
         Most of the details below are on **Settings → About** in CA-VAL-AIM. Its **COPY SYSTEM INFO** button copies
         the version, renderer, GPU and folders; you can paste that into the "Log file" box below.
 

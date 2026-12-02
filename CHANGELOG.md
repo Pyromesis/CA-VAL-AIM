@@ -1,5 +1,15 @@
 # Changelog
 
+## [2.17.0] - 2026-11-30
+
+### Added
+
+- A first-run wizard selects **English/Spanish**, the **training game** (VALORANT, CS2, Apex, Overwatch 2, Fortnite, Call of Duty, Rainbow Six Siege or another FPS) and whether to use **read-only VALORANT configuration or standard app defaults**. Existing settings do not show the wizard; both choices remain editable. Other games express training intent only and are never imported or simulated.
+- A dedicated **AI tab inside Aim Coach** analyses the complete aggregate profile on demand. It returns validated evidence and up to four safe practice tasks, creates a real playlist preserving each task's minutes, and explains the local sensitivity candidate. Sensitivity changes require the existing matched A/B flow, stale results cannot create plans, and the local Coach remains the offline fallback.
+- Choose **NVIDIA, OpenAI, Grok, Anthropic Claude or Google Gemini** for hosted analysis. Each provider has an independently DPAPI-encrypted key, a documented default model and provider-specific structured requests; there is no automatic fallback or paid retry. Existing NVIDIA settings remain compatible.
+- Optional **local AI** offers Qwen2.5 0.5B, 1.5B and 7B downloads with model parameters, Apache 2.0 licenses, exact sizes and SHA-256 hashes. A separately verified llama.cpp Vulkan runtime performs loopback-only inference. Nothing is preinstalled, downloads require an explicit action and can be cancelled, and read-only installations explain the writable-folder requirement instead of bypassing elevation.
+- The main menu and Settings → About include **DONATE** (the fixed PayPal page opens only after a click; no payment is initiated by the app), and Settings also includes **EMAIL BUG** for `ca.next.project@gmail.com`. The menu's larger update button always offers **CHECK FOR UPDATES** instead of the passive “Up to date” text. Public presentation no longer calls the project a fork, while all required ValTrainer copyright, GPL and historical compatibility notices remain intact.
+
 ## [2.16.0] - 2026-11-29
 
 ### Added

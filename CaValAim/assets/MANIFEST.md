@@ -1,6 +1,6 @@
 # CA-VAL-AIM asset manifest
 
-All third-party assets in `res://assets/` are **CC0 1.0 (public domain)**. No Riot/Valorant, Mixamo or CC-BY(-SA) content.
+Third-party assets in `res://assets/` are **CC0 1.0 (public domain)** except the official VALORANT minimaps in `assets/maps/` and the original flash audio in `assets/audio/flash/originals/` (© Riot Games; see `CREDITS.md`). No Mixamo or CC-BY(-SA) content.
 Imported and inspected with Godot 4.7.2 (.NET). Source size ≈ 197 MB (textures 110 MB, characters 67 MB, HDRI 14 MB, audio 6.2 MB, weapons 0.2 MB).
 The import cache (`.godot/imported`) is ≈ 250 MB.
 
@@ -12,7 +12,8 @@ The import cache (`.godot/imported`) is ≈ 250 MB.
 | `assets/characters/animations/` | Universal Animation Library (Standard), imported as **AnimationLibrary** | Quaternius, CC0 |
 | `assets/weapons/` | 4 gun FBX + 4 normalized wrapper scenes | Quaternius Ultimate Gun Pack, CC0 |
 | `assets/weapons/viewmodel_forearm.glb` | First-person forearm with exposed skin, rolled sleeve and layered wrist cuff | Original mesh generated in Blender with `tools/build-viewmodel-arm.py` |
-| `assets/audio/` | gunshots, reloads, impacts, footsteps, UI | Free Firearm Sound Library / OpenGameArt / Kenney, CC0 |
+| `assets/audio/` | gunshots, reloads, impacts, footsteps, UI | Free Firearm Sound Library / OpenGameArt / Kenney, CC0; original Riot flash events are the stated exception |
+| `assets/maps/` | official VALORANT minimaps | © Riot Games; not CC0 or GPL |
 
 ---
 

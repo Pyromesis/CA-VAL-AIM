@@ -25,6 +25,9 @@ public sealed class AppSettings
     public float ViewmodelFov = 70f;
     public string MapKey = "random";   // map for map-based drills
     public string Language = "en";     // UI language: "en" or "es"
+    public bool OnboardingCompleted;   // first-run language/game/configuration wizard (existing settings never see it)
+    public string TrainingGame = "valorant"; // training intent: valorant, cs2, apex, overwatch2, fortnite, cod, rainbow6, other
+    public bool UseValorantConfig = true; // false = standard app defaults; VALORANT files are always read-only
     public int PrimaryRifle;           // rifle drills: 0 = Vandal, 1 = Phantom
     public int WeaponOverride = -1;    // every drill with any weapon: -1 = the drill's own, else an index into Weapons.AllPlayable
     public bool ProgressiveDifficulty; // after each scored run, move the tier up on a strong run and down on a poor one
@@ -33,8 +36,12 @@ public sealed class AppSettings
     public int DmPlayers = 12;         // Deathmatch lobby size including you (4..12)
     public float DmMinutes = 9f;       // Deathmatch length in minutes (VALORANT: 9; first to 40 kills)
     public bool LiveCoach = true;      // the coach's cues during a run (Analysis/LiveCoach)
-    public bool AiCoachEnabled;        // optional NVIDIA Bolt post-run analysis (off by default)
-    public string? AiApiKeyProtected;  // DPAPI-protected key entered in Settings; never serialized in plaintext
+    public bool AiCoachEnabled;        // optional post-run and aggregate Coach analysis (off by default)
+    public string AiProvider = "nvidia"; // nvidia, openai, grok, anthropic, gemini or local
+    public string? AiModelOverride;    // optional advanced override; empty uses the reviewed provider default
+    public string LocalModelTier = "light"; // light, medium or large; downloads are always explicit
+    public Dictionary<string, string> AiApiKeysProtected = new(); // per-provider DPAPI ciphertexts, never plaintext
+    public string? AiApiKeyProtected;  // legacy NVIDIA ciphertext, retained for migration and compatibility
     public bool UnscoredWarmup;
     public int GuideLine = 0;          // guide to the nearest target: 0 = off, 1 = aim line, 2 = aim line + route on map drills (GuideSession)
     public float Volume = 0.5f;

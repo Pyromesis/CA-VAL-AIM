@@ -960,7 +960,7 @@ public partial class UpdateNowButton : VButton
     {
         base._Ready();
         Kind = Look.Secondary;
-        FontPx = 12;
+        FontPx = 16;
         Pressed += Act;
         Refresh(true);
     }
@@ -1064,8 +1064,9 @@ public partial class UpdateNowButton : VButton
         }
         else if (UpdateCheck.Status == UpdateCheck.State.UpToDate)
         {
-            label = "UP TO DATE";
-            tip = "You have the newest CA-VAL-AIM" + (UpdateCheck.Message != null ? " · " + UpdateCheck.Message : "");
+            label = Loc.T("CHECK FOR UPDATES");
+            tip = (Loc.Spanish ? "Ya tienes la versión más reciente; pulsa para comprobar de nuevo" : "You have the newest CA-VAL-AIM; click to check again")
+                + (UpdateCheck.Message != null ? " · " + UpdateCheck.Message : "");
         }
         else
         {

@@ -126,6 +126,16 @@ $why = if ($r.Code -ne 0) { "exit code $($r.Code)" } elseif ($r.Text -notmatch '
        elseif ($fail.Count -gt 0) { "$($fail.Count) case(s) failed: " + ($fail -join "; ").Trim() } elseif ($pass -lt 1) { "no PASS lines" } else { "" }
 Report "coach self-test ($pass cases)" ($why -eq "") $why $r
 
+# Optional local AI: tiny offline HTTP/process fixtures, including first download, cancellation and server lifecycle.
+# Keep this separate from the aggregate coach checks so a hang or failure always has its own timeout and exit status.
+$r = Invoke-Godot "local-model-check" (@("--headless", "--path", $Project, "--") + $sandbox + @("--local-model-check"))
+$lines = $r.Text -split "`r?`n"
+$pass = @($lines | Where-Object { $_ -match '^\s+PASS local models:' }).Count
+$fail = @($lines | Where-Object { $_ -match '^\s+FAIL local models:' })
+$why = if ($r.Code -ne 0) { "exit code $($r.Code)" } elseif ($fail.Count -gt 0) { "$($fail.Count) case(s) failed" } `
+       elseif ($pass -lt 1) { "no local-model PASS lines" } else { "" }
+Report "local AI offline fixtures ($pass cases)" ($why -eq "") $why $r
+
 # New 2D games use their own deterministic test driver (never enabled outside --dev).
 $gameKinds = @("flash", "audio", "peripheral", "inhibition", "parity", "memory", "rules", "aimpop", "aimsearch", "aimmoving")
 $gameKeys = foreach ($kind in $gameKinds) { foreach ($level in 0..4) { "reactgame:$kind-$level" } }
@@ -204,6 +214,15 @@ $ex = Get-Exceptions $r.Text
 $why = if ($r.Code -ne 0) { "exit code $($r.Code) ($res)" } elseif ($ex.Count -gt 0) { "exception: $($ex[0].Trim())" } `
     elseif ($res -notmatch 'RESULT: PASS \(8 passed, 0 failed\)') { "no 8-check PASS result" } else { "" }
 Report "guided hands and mental preparation UI" ($why -eq "") $why $r
+
+# AI Coach: a validated result becomes a real timed playlist (never a network call in this fixture).
+$r = Invoke-Godot "aicoach-ui-check" (@("--headless", "--fixed-fps", "60", "--path", $Project, "--") + $sandbox +
+    @("--screen", "aicoach", "--fakecoach", "full", "--aicoach-check"))
+$res = ($r.Text -split "`r?`n" | Where-Object { $_ -match '\[aicoach-check\] RESULT:' } | Select-Object -Last 1)
+$ex = Get-Exceptions $r.Text
+$why = if ($r.Code -ne 0) { "exit code $($r.Code) ($res)" } elseif ($ex.Count -gt 0) { "exception: $($ex[0].Trim())" } `
+    elseif ($res -notmatch 'RESULT: PASS \(7 checks\)') { "no 7-check PASS result" } else { "" }
+Report "AI Coach screen creates a timed playlist without duplicating it" ($why -eq "") $why $r
 
 # ---- 3. Bug report: redaction, JSON shape and size limits; then a dry run from the panel (dev runs never send) ----
 $r = Invoke-Godot "bugreport-test" (@("--headless", "--path", $Project, "--") + $sandbox + @("--bugreport-test"))

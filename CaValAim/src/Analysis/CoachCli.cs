@@ -443,6 +443,9 @@ public static class CoachCli
         TimelineCases();
         RoutineCases();
         GameplayChecks.Run(P);
+        ProviderGatewayChecks.Run(P);
+        OnboardingChecks.Run(P);
+        _ = LocalModelChecks.Run(P);
         _ = CultureInfo.InvariantCulture;
     }
 

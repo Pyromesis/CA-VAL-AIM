@@ -27,6 +27,8 @@ __pycache__/
 dist/
 /dist-full/
 /dist-release-*/
+/dist-itchio-*/
+/dist-store/
 *.exe
 *.zip
 *.tpz
@@ -34,12 +36,16 @@ dist/
 # ---- Local scratch ----
 /.tmp-*
 /session/
+/.opencode/nvidia-orchestration/
 
 # ---- Local tools (CI downloads its own copies) ----
 /tools/godot/
 /tools/innosetup/
 /tools/ffmpeg/
 /tools/wingetcreate/
+/tools/media/ffmpeg-full/
+/tools/media/models/
+/tools/media/.venv/
 
 # ---- Extracted real-map assets (local only; not redistributed) ----
 # The optional Riot-extracted GLBs/collision and Unreal reader libraries stay on the
@@ -50,6 +56,13 @@ dist/
 /CaValAim/maps/
 /maps/
 /dist-maps/
+
+# ---- Optional local AI (user downloads only; never bundle) ----
+*.gguf
+*.gguf.part
+*.part
+/CaValAim/local-ai/
+/local-ai/
 
 # ---- Run data, logs, test output ----
 *.vtt

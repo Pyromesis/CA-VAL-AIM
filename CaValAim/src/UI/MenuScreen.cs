@@ -632,7 +632,7 @@ public partial class MenuScreen : ScreenBase
         var cap = Caption("YOUR SETUP", d);
         cap.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         head.AddChild(cap);
-        head.AddChild(new MText { K = k, Text = v.Found ? L("imported from VALORANT", "importado de VALORANT") : L("VALORANT defaults", "valores de VALORANT"), Font = UiTheme.Body, Px = 12, Color = UiTheme.Faint, Delay = d, Align = HorizontalAlignment.Right, CustomMinimumSize = new Vector2(220 * k, 20 * k) });
+        head.AddChild(new MText { K = k, Text = !app.Settings.UseValorantConfig ? L("standard CA-VAL-AIM setup", "configuración estándar de CA-VAL-AIM") : v.Found ? L("imported from VALORANT", "importado de VALORANT") : L("VALORANT defaults", "valores de VALORANT"), Font = UiTheme.Body, Px = 12, Color = UiTheme.Faint, Delay = d, Align = HorizontalAlignment.Right, CustomMinimumSize = new Vector2(260 * k, 20 * k) });
         right.AddChild(head);
         right.AddChild(Spacer(0, 4 * k));
         var inv = CultureInfo.InvariantCulture;
@@ -642,7 +642,9 @@ public partial class MenuScreen : ScreenBase
             var r = new SetupRow { K = k, Label = label, Value = value, Delay = d + 0.04f + i++ * Mn.Stagger, CustomMinimumSize = new Vector2(0, 32 * k) };
             right.AddChild(r);
         }
-        if (!v.Found) Row("VALORANT data", L("Not found — check Settings", "No encontrado — revisa Ajustes"));
+        if (!app.Settings.UseValorantConfig) Row("Configuration", L("Standard · no VALORANT import", "Estándar · sin importar VALORANT"));
+        else if (!v.Found) Row("VALORANT data", L("Not found — check Settings", "No encontrado — revisa Ajustes"));
+        Row(L("Training for", "Entrenamiento para"), OnboardingCatalog.DisplayName(app.Settings.TrainingGame));
         Row("Sensitivity", Loc.Numeric(app.Sens.ToString("0.###", inv)) + (app.Settings.UseSensOverride ? L("  (custom)", "  (personalizada)") : ""));
         Row("eDPI · cm/360", Loc.Numeric(Loc.Spanish
             ? $"{app.Sens * app.Settings.Dpi:0} · {PlayerView.Cm360(app.Sens, app.Settings.Dpi):0.0} cm a {app.Settings.Dpi} DPI"
@@ -729,7 +731,7 @@ public partial class MenuScreen : ScreenBase
     {
         float k = K;
         var f = HBox(28 * k);
-        f.CustomMinimumSize = new Vector2(0, 30 * k);
+        f.CustomMinimumSize = new Vector2(0, 46 * k);
         var fan = new MText
         {
             K = k, Font = UiTheme.Body, Px = 12, Color = UiTheme.Faint, Delay = 0.5f,
@@ -737,7 +739,15 @@ public partial class MenuScreen : ScreenBase
             SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ShrinkCenter,
         };
         f.AddChild(fan);
-        f.AddChild(new MUpdateLink { K = k, Px = 10.5f, Delay = 0.56f, CustomMinimumSize = new Vector2(290 * k, 30 * k), SizeFlagsVertical = SizeFlags.ShrinkCenter });
+        var donate = new MAction
+        {
+            K = k, Label = L("DONATE", "DONAR"), Px = 14, Delay = 0.54f,
+            CustomMinimumSize = new Vector2(146 * k, 46 * k), SizeFlagsVertical = SizeFlags.ShrinkCenter,
+            TooltipText = L("Open PayPal only if you choose to support the project", "Abre PayPal solo si decides apoyar el proyecto"),
+        };
+        donate.Pressed += () => CommunityLinks.Open(CommunityLinks.PayPalDonate);
+        f.AddChild(donate);
+        f.AddChild(new UpdateNowButton { K = k, CustomMinimumSize = new Vector2(342 * k, 46 * k), SizeFlagsVertical = SizeFlags.ShrinkCenter });
         f.AddChild(new MText
         {
             K = k, Font = UiTheme.Hud, Px = 11.5f, Color = UiTheme.Faint, Delay = 0.6f, Align = HorizontalAlignment.Right,

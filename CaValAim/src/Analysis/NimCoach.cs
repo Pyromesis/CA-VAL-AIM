@@ -16,7 +16,7 @@ public sealed record NimCoachResult(string Summary, string[] Evidence, NimCoachT
 public sealed record NimCoachResponse(NimCoachResult? Analysis, string Error, double Seconds);
 public sealed record NimCoachFetch(string Content, string Error, double Seconds);
 
-/// <summary>Optional NVIDIA Bolt post-run analysis. No conversational input is accepted or exposed.</summary>
+/// <summary>Optional provider-neutral post-run analysis. No conversational input is accepted or exposed.</summary>
 public static class NimCoach
 {
     public const string Model = "nvidia/nemotron-3.5-bolt-e4b";
@@ -41,7 +41,7 @@ public static class NimCoach
     [DllImport("kernel32.dll")]
     static extern IntPtr LocalFree(IntPtr memory);
 
-    static byte[] Dpapi(byte[] data, bool protect)
+    internal static byte[] Dpapi(byte[] data, bool protect)
     {
         var input = new DataBlob { Length = data.Length, Bytes = Marshal.AllocHGlobal(data.Length) };
         Marshal.Copy(data, 0, input.Bytes, data.Length);
@@ -63,36 +63,34 @@ public static class NimCoach
         }
     }
 
+    // Legacy NVIDIA helpers retained for existing callers and settings migration.
     public static bool StoreApiKey(AppSettings settings, string key)
     {
         key = key.Trim();
-        if (key.Length == 0) return false;
         if (!key.StartsWith("nvapi-", StringComparison.Ordinal)) return false;
-        settings.AiApiKeyProtected = Convert.ToBase64String(Dpapi(Encoding.UTF8.GetBytes(key), true));
+        if (!ProviderGateway.StoreApiKey(settings, "nvidia", key)) return false;
         settings.AiCoachEnabled = true;
         return true;
     }
 
-    public static string? ApiKeyFor(AppSettings settings)
-    {
-        if (!string.IsNullOrWhiteSpace(settings.AiApiKeyProtected)
-            && !string.Equals(settings.AiApiKeyProtected, "disabled", StringComparison.Ordinal))
-        {
-            try { return Encoding.UTF8.GetString(Dpapi(Convert.FromBase64String(settings.AiApiKeyProtected), false)); }
-            catch (CryptographicException) { return null; }
-            catch (FormatException) { return null; }
-        }
-        return System.Environment.GetEnvironmentVariable("NVIDIA_API_KEY");
-    }
+    public static string? ApiKeyFor(AppSettings settings) => ProviderGateway.ApiKeyFor(settings, "nvidia");
 
     public static void ClearApiKey(AppSettings settings)
     {
-        settings.AiApiKeyProtected = null;
+        ProviderGateway.ClearApiKey(settings, "nvidia");
         settings.AiCoachEnabled = false;
     }
 
-    public static bool Available => !string.IsNullOrWhiteSpace(ApiKeyFor(Main.I.Settings));
-    public static bool ShouldAnalyze(AppSettings settings) => settings.AiCoachEnabled && !string.IsNullOrWhiteSpace(ApiKeyFor(settings));
+    public static bool Available => ProviderGateway.ProviderFor(Main.I.Settings) == "local"
+        ? LocalModelManager.CanUse(Main.I.Settings.LocalModelTier)
+        : !string.IsNullOrWhiteSpace(ProviderGateway.ApiKeyFor(Main.I.Settings, ProviderGateway.ProviderFor(Main.I.Settings)));
+    public static bool ShouldAnalyze(AppSettings settings)
+    {
+        if (!settings.AiCoachEnabled) return false;
+        string provider = ProviderGateway.ProviderFor(settings);
+        return provider == "local" ? LocalModelManager.CanUse(settings.LocalModelTier)
+            : !string.IsNullOrWhiteSpace(ProviderGateway.ApiKeyFor(settings, provider));
+    }
 
     static HashSet<string> AllowedDrills(RunReview review)
     {
@@ -107,7 +105,7 @@ public static class NimCoach
         return keys;
     }
 
-    static List<string> DirectionRules(RunReview review)
+    internal static List<string> DirectionRules(RunReview review)
     {
         var rules = new List<string>();
         foreach (var issue in review.Issues)
@@ -228,11 +226,11 @@ public static class NimCoach
         };
     }
 
-    static bool ExactFields(JsonElement obj, params string[] fields) =>
+    internal static bool ExactFields(JsonElement obj, params string[] fields) =>
         obj.ValueKind == JsonValueKind.Object && obj.EnumerateObject().Count() == fields.Length
         && fields.All(name => obj.EnumerateObject().Any(property => property.Name == name));
 
-    static bool Text(JsonElement obj, string name, int min, int max, out string text)
+    internal static bool Text(JsonElement obj, string name, int min, int max, out string text)
     {
         text = "";
         if (!obj.TryGetProperty(name, out var value) || value.ValueKind != JsonValueKind.String) return false;
@@ -240,7 +238,7 @@ public static class NimCoach
         return text.Trim().Length >= min && text.Length <= max;
     }
 
-    static bool Strings(JsonElement obj, string name, int minItems, int maxItems, out string[] values)
+    internal static bool Strings(JsonElement obj, string name, int minItems, int maxItems, out string[] values)
     {
         values = Array.Empty<string>();
         if (!obj.TryGetProperty(name, out var array) || array.ValueKind != JsonValueKind.Array) return false;
@@ -250,7 +248,7 @@ public static class NimCoach
         return values.All(value => value.Trim().Length >= 3 && value.Length <= 500);
     }
 
-    static bool BadDirection(RunReview review, string text)
+    internal static bool BadDirection(RunReview review, string text)
     {
         string t = text.ToLowerInvariant();
         bool runGun = review.Issues.Any(issue => issue.Id == "RUN_GUN")
@@ -267,6 +265,21 @@ public static class NimCoach
             if (forbidden.Any(t.Contains)) return true;
             if (t.Contains("moving_shot_pct") && (t.Contains("por encima") || t.Contains("above") || t.Contains("aument") || t.Contains("manten") || t.Contains("higher"))) return true;
         }
+        if (review.Issues.Any(issue => issue.Id is "JITTER" or "TRACK_BEHIND" or "TRACK_OVERRUN"))
+        {
+            string[] forbidden =
+            {
+                "reduce time on target", "less time on target", "decrease time on target", "lower time on target",
+                "reduce on-target time", "less on-target time", "decrease on-target time",
+                "reduce el tiempo en blanco", "reducir el tiempo en blanco", "menos tiempo en blanco",
+                "disminuye el tiempo en blanco", "disminuir el tiempo en blanco", "baja el tiempo en blanco", "bajar el tiempo en blanco",
+                "acorta el tiempo en blanco", "acortar el tiempo en blanco",
+                "reduce el tiempo sobre el objetivo", "reducir el tiempo sobre el objetivo", "menos tiempo sobre el objetivo",
+                "disminuye el tiempo sobre el objetivo", "disminuir el tiempo sobre el objetivo",
+                "reduce el tiempo en el blanco", "menos tiempo en el blanco",
+            };
+            if (forbidden.Any(t.Contains)) return true;
+        }
         if (review.Issues.Any(issue => issue.Id == "OVERFLICK")
             && (t.Contains("increase overshoot") || t.Contains("aumentar sobrepasos") || t.Contains("more overshoot"))) return true;
         if (review.Issues.Any(issue => issue.Id == "UNDERFLICK")
@@ -274,7 +287,7 @@ public static class NimCoach
         return false;
     }
 
-    static bool SummaryDiagnoses(RunReview review, string summary)
+    internal static bool SummaryDiagnoses(RunReview review, string summary)
     {
         if (review.Issues.Count == 0) return true;
         string text = summary;
@@ -295,7 +308,7 @@ public static class NimCoach
         return false;
     }
 
-    static bool EvidenceMatches(string line, IReadOnlyDictionary<string, float> metrics)
+    internal static bool EvidenceMatches(string line, IReadOnlyDictionary<string, float> metrics)
     {
         int colon = line.IndexOf(':');
         if (colon <= 0 || !metrics.TryGetValue(line[..colon].Trim(), out float expected)) return false;
@@ -404,27 +417,13 @@ public static class NimCoach
         return new NimCoachResponse(null, error, seconds);
     }
 
-    public static async Task<NimCoachFetch> FetchAsync(object request)
+    public static async Task<NimCoachFetch> FetchAsync(object request, int timeoutSeconds = 12)
     {
-        if (!Available) return new NimCoachFetch("", "NVIDIA API key is not configured", 0);
-        var watch = Stopwatch.StartNew();
-        try
-        {
-            using var client = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(12) };
-            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", ApiKeyFor(Main.I.Settings));
-            client.DefaultRequestHeaders.UserAgent.Add(new ProductInfoHeaderValue("CA-VAL-AIM", AppInfo.Version));
-            using var content = new StringContent(JsonSerializer.Serialize(request, Json), Encoding.UTF8, "application/json");
-            using var response = await client.PostAsync(Endpoint, content).ConfigureAwait(false);
-            string raw = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
-            if (!response.IsSuccessStatusCode) return new NimCoachFetch("", $"NVIDIA API HTTP {(int)response.StatusCode}", watch.Elapsed.TotalSeconds);
-            using var doc = JsonDocument.Parse(raw);
-            string json = doc.RootElement.GetProperty("choices")[0].GetProperty("message").GetProperty("content").GetString() ?? "";
-            return new NimCoachFetch(json, "", watch.Elapsed.TotalSeconds);
-        }
-        catch (Exception ex)
-        {
-            return new NimCoachFetch("", $"NVIDIA API: {ex.GetType().Name}", watch.Elapsed.TotalSeconds);
-        }
+        var settings = ProviderGateway.Snapshot(Main.I.Settings);
+        string provider = ProviderGateway.ProviderFor(settings);
+        if (provider == "local") return await LocalModelManager.FetchSelectedAsync(settings, request,
+            Math.Max(timeoutSeconds, 120)).ConfigureAwait(false);
+        return await ProviderGateway.FetchAsync(settings, request, timeoutSeconds).ConfigureAwait(false);
     }
 
     public static async Task<NimCoachResponse> AnalyzeAsync(RunTelemetry run, RunReview review)
