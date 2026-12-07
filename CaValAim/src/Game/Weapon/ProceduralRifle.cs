@@ -30,7 +30,7 @@ public static class ProceduralRifle
     sealed class Kit
     {
         public readonly VmMesh Body = new(), Poly = new(), Metal = new(), Accent = new(), Dark = new(), White = new();
-        public readonly VmMesh Rubber = new(), Steel = new(), Mag = new(), MagTrim = new();
+        public readonly VmMesh Rubber = new(), Steel = new(), Mag = new(), MagTrim = new(), Cladding = new();
         public Color BodyCol = new(0.295f, 0.302f, 0.312f);
         public Color PolyCol = new(0.170f, 0.178f, 0.190f);
         public Color AccentCol = new(0.620f, 0.045f, 0.055f);
@@ -48,7 +48,9 @@ public static class ProceduralRifle
         }
         else
         {
-            k.BodyCol = new Color(0.310f, 0.314f, 0.318f);
+            k.BodyCol = new Color(0.135f, 0.138f, 0.150f);
+            k.PolyCol = new Color(0.082f, 0.080f, 0.082f);
+            k.AccentCol = new Color(0.760f, 0.150f, 0.070f);
         }
 
         Receiver(k, phantom);
@@ -58,6 +60,7 @@ public static class ProceduralRifle
         Stock(k, phantom);
         Grip(k, phantom);
         Magazine(k, phantom);
+        CladReceiver(k, phantom);
         Finish(k, phantom);
         return Assemble(k, phantom);
     }
@@ -168,6 +171,19 @@ public static class ProceduralRifle
                 k.Dark.Box(new Vector3(0.0014f, 0.0080f, 0.020f), T(-0.0352f, 0.058f, z));
                 k.Dark.Box(new Vector3(0.0080f, 0.0012f, 0.020f), T(0f, 0.0320f - i * 0.0005f, z));
             }
+            // M-LOK style pill slots: horizontal recessed slots with a single bright lower lip each.
+            for (int i = 0; i < 4; i++)
+            {
+                float z = -0.297f - i * 0.0425f;
+                foreach (float sx in new[] { 1f, -1f })
+                {
+                    k.Dark.RoundBox(new Vector3(0.0012f, 0.0046f, 0.0165f), 0.5f,
+                        T(sx * 0.0352f, 0.0475f, z), lat: 4, lon: 10);
+                    k.Metal.Box(new Vector3(0.0014f, 0.0008f, 0.0125f), T(sx * 0.0355f, 0.0442f, z));
+                }
+                k.Dark.RoundBox(new Vector3(0.0065f, 0.0012f, 0.0170f), 0.5f,
+                    T(0f, 0.0295f, z), lat: 4, lon: 10);
+            }
             // Full-width riser under the rail: the handguard top is sloped, so without it the flat rail
             // base showed a thin sky slit along part of its length.
             k.Metal.ChamferZ(-0.466f, -0.256f, new Vector2(0.0185f, 0.0048f), new Vector2(0.0185f, 0.0048f),
@@ -209,12 +225,13 @@ public static class ProceduralRifle
             k.Steel.FacetTubeZ(-0.492f, -0.470f, 0.0122f, 0.0122f, 12, 1f, 1f, T(0f, Bore, 0f));
             k.Metal.ChamferZ(-0.508f, -0.486f, new Vector2(0.0140f, 0.0140f), new Vector2(0.0140f, 0.0130f), 0.076f, 0.076f, 0.004f);
             k.Metal.FacetTubeZ(-0.486f, -0.286f, 0.0042f, 0.0042f, 8, 1f, 1f, T(0f, 0.092f, 0f));
-            k.Metal.FacetTubeZ(-0.674f, -0.632f, 0.0160f, 0.0152f, 6, 1f, 1f, T(0f, Bore, 0f));
-            k.Dark.FacetTubeZ(-0.676f, -0.672f, 0.0130f, 0.0130f, 6, 1f, 1f, T(0f, Bore, 0f));
+            k.Metal.FacetTubeZ(-0.674f, -0.632f, 0.0165f, 0.0157f, 6, 1f, 1f, T(0f, Bore, 0f));
+            k.Steel.FacetTubeZ(-0.676f, -0.670f, 0.0175f, 0.0175f, 6, 1f, 1f, T(0f, Bore, 0f));
+            k.Dark.FacetTubeZ(-0.678f, -0.673f, 0.0130f, 0.0130f, 6, 1f, 1f, T(0f, Bore, 0f));
             for (int i = 0; i < 3; i++)
             {
-                k.Dark.Box(new Vector3(0.0020f, 0.0050f, 0.0080f), T(0.0160f, 0.086f, -0.658f));
-                k.Dark.Box(new Vector3(0.0020f, 0.0050f, 0.0080f), T(-0.0160f, 0.086f, -0.658f));
+                k.Dark.Box(new Vector3(0.0024f, 0.0058f, 0.0095f), T(0.0165f, 0.086f, -0.658f));
+                k.Dark.Box(new Vector3(0.0024f, 0.0058f, 0.0095f), T(-0.0165f, 0.086f, -0.658f));
             }
             k.Dark.Box(new Vector3(0.0030f, 0.0030f, 0.0060f), T(0f, 0.094f, -0.658f));
             k.Steel.FacetTubeZ(-0.674f, -0.673f, 0.0140f, 0.0140f, 6, 1f, 1f, T(0f, Bore, 0f));
@@ -242,9 +259,11 @@ public static class ProceduralRifle
         for (int i = 0; i < 12; i++)
         {
             float a = i * Mathf.Tau / 12f;
-            k.Metal.Box(new Vector3(0.0016f, 0.0016f, 0.0040f),
+            k.Metal.Box(new Vector3(0.0023f, 0.0023f, 0.0046f),
                 T(Mathf.Cos(a) * 0.0084f, 0.1245f + Mathf.Sin(a) * 0.0084f, 0.030f) * RZ(i * 30f));
         }
+        k.White.Box(new Vector3(0.0011f, 0.0016f, 0.0018f), T(0.0084f, 0.1245f, 0.0305f));
+        k.White.Box(new Vector3(0.0011f, 0.0016f, 0.0018f), T(-0.0084f, 0.1245f, 0.0305f));
         k.Dark.Box(new Vector3(0.0055f, 0.0014f, 0.0014f), T(0f, 0.1245f, 0.030f));
     }
 
@@ -397,6 +416,41 @@ public static class ProceduralRifle
 
     // ------------------------------------------------------------------ finish marks
 
+    static void CladReceiver(Kit k, bool phantom)
+    {
+        // Fit the layered shells inside the original sight and grip envelope.
+        foreach (float side in new[] { -1f, 1f })
+        {
+            var face = T(side * 0.026f, 0f, 0f);
+            k.Dark.ChamferZ(-0.205f, -0.084f, new Vector2(0.0034f, 0.009f),
+                new Vector2(0.0054f, 0.018f), 0.044f, 0.051f, 0.003f, face);
+            k.Cladding.ChamferZ(-0.198f, -0.094f, new Vector2(0.0039f, 0.007f),
+                new Vector2(0.0068f, 0.014f), 0.044f, 0.051f, 0.0025f, face);
+            k.Cladding.ChamferZ(-0.007f, 0.076f, new Vector2(0.0065f, 0.0135f),
+                new Vector2(0.0037f, 0.009f), 0.065f, 0.061f, 0.0025f, face);
+            // Finish the plate with a narrow inlay following its chamfer, and a pair of spaced fasteners.
+            k.Accent.RoundBox(new Vector3(0.0011f, 0.0018f, 0.027f), 0.45f,
+                T(side * 0.0330f, 0.055f, -0.131f) * RX(-5f), 6, 10);
+            foreach (float z in new[] { -0.172f, -0.107f })
+            {
+                var pin = T(side * 0.0317f, 0.047f, z) * RY(side * 90);
+                k.Steel.FacetTubeZ(-0.0007f, 0.0012f, 0.003f, 0.003f, 12, 1f, 1f, pin);
+            }
+
+            float span = phantom ? 0.0360f : 0.0346f;
+            k.Cladding.ChamferZ(-0.447f, -0.263f, new Vector2(0.0028f, 0.0042f),
+                new Vector2(0.0041f, 0.0080f), 0.045f, 0.047f, 0.002f, T(side * span, 0f, 0f));
+
+            if (!phantom)
+            {
+                // Signature chevron: two chamfered bars meeting toward the muzzle, sitting proud of the plate.
+                foreach (int d in new[] { 1, -1 })
+                    k.Accent.Box(new Vector3(0.0013f, 0.0052f, 0.040f),
+                        T(side * 0.0340f, 0.055f + d * 0.0095f, -0.130f) * RX(-d * 22f));
+            }
+        }
+    }
+
     static void Finish(Kit k, bool phantom)
     {
         if (phantom)
@@ -434,16 +488,18 @@ public static class ProceduralRifle
         // Albedo is deliberately mid-gray: the viewmodel is lit by a dim sky ambient with the sun usually behind the
         // camera, so physically dark values read as pure black on screen. Metallic stays below 0.6 for the same reason.
         var root = new Node3D { Name = "Gun" };
-        root.AddChild(Part("Body", k.Body, "gunbody", k.BodyCol, 0.30f, 0.42f));
-        root.AddChild(Part("Polymer", k.Poly, "gunpoly", k.PolyCol, 0.0f, 0.55f));
-        root.AddChild(Part("Metal", k.Metal, "gunmetal", new Color(0.380f, 0.388f, 0.400f), 0.55f, 0.30f));
-        root.AddChild(Part("Accent", k.Accent, "gunaccent", k.AccentCol, 0.22f, 0.34f));
+        root.AddChild(Part("Body", k.Body, "gunbody", k.BodyCol, 0.38f, 0.38f));
+        root.AddChild(Part("ReceiverCladding", k.Cladding, "gunbody",
+            phantom ? new Color(0.345f, 0.427f, 0.490f) : new Color(0.335f, 0.285f, 0.225f), 0.35f, 0.44f));
+        root.AddChild(Part("Polymer", k.Poly, "gunpoly", k.PolyCol, 0.0f, 0.58f));
+        root.AddChild(Part("Metal", k.Metal, "gunmetal", new Color(0.255f, 0.262f, 0.278f), 0.58f, 0.30f));
+        root.AddChild(Part("Accent", k.Accent, "gunaccent", k.AccentCol, 0.22f, 0.32f));
         root.AddChild(Part("Dark", k.Dark, "gundark", new Color(0.095f, 0.098f, 0.104f), 0.0f, 0.72f));
         root.AddChild(Part("Markings", k.White, "gunwhite", new Color(0.820f, 0.800f, 0.740f), 0.0f, 0.58f));
         root.AddChild(Part("Rubber", k.Rubber, "gunrubber", new Color(0.045f, 0.046f, 0.050f), 0.0f, 0.92f));
-        root.AddChild(Part("Steel", k.Steel, "gunsteel", new Color(0.520f, 0.530f, 0.550f), 0.75f, 0.24f));
+        root.AddChild(Part("Steel", k.Steel, "gunsteel", new Color(0.560f, 0.570f, 0.605f), 0.75f, 0.22f));
         var magazine = new Node3D { Name = "Magazine" };
-        magazine.AddChild(Part("MagazineBody", k.Mag, "gunmag", new Color(0.270f, 0.275f, 0.285f), 0.05f, 0.52f));
+        magazine.AddChild(Part("MagazineBody", k.Mag, "gunmag", new Color(0.235f, 0.230f, 0.222f), 0.05f, 0.52f));
         magazine.AddChild(Part("MagazineTrim", k.MagTrim, "gunmetal", new Color(0.310f, 0.315f, 0.325f), 0.35f, 0.40f));
         root.AddChild(magazine);
         root.AddChild(new Marker3D { Name = "Muzzle", Position = new Vector3(0f, Bore, phantom ? -0.700f : -0.674f) });
@@ -462,8 +518,10 @@ public static class ProceduralRifle
     /// <summary>Low Picatinny base with short teeth, aligned to the top of the receiver.</summary>
     static void Rail(VmMesh m, float z0, float z1, float y)
     {
-        m.Box(new Vector3(0.0125f, 0.0032f, (z1 - z0) * 0.5f), T(0f, y, (z0 + z1) * 0.5f));
+        var baseSection = new Vector2(0.0125f, 0.0032f);
+        m.ChamferZ(z0, z1, baseSection, baseSection, y, y, 0.0015f);
+        var tooth = new Vector2(0.0095f, 0.0022f);
         for (float z = z0 + 0.008f; z < z1 - 0.005f; z += 0.013f)
-            m.Box(new Vector3(0.0095f, 0.0022f, 0.0022f), T(0f, y + 0.0050f, z));
+            m.ChamferZ(z - 0.0022f, z + 0.0022f, tooth, tooth, y + 0.0050f, y + 0.0050f, 0.0012f);
     }
 }

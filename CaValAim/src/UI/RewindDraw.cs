@@ -421,7 +421,7 @@ public partial class RewindScreen
 
         // tabs
         y += 6 * k;
-        var tabs = Enumerable.Range(0, 3).Where(HasTab).ToList();
+        var tabs = Enumerable.Range(0, 4).Where(HasTab).ToList();
         if (ins == null) return;
         if (tabs.Count == 0)
         {
@@ -451,6 +451,7 @@ public partial class RewindScreen
             case 0: ShotsTab(content, tr); break;
             case 1: TtkTab(content, tr); break;
             case 2: DirsTab(content, tr); break;
+            case 3: AiTab(content, tr); break;
         }
     }
 
@@ -753,8 +754,8 @@ public partial class RewindScreen
         }
     }
 
-    /// <summary>Word-wrapped paragraph (at most <paramref name="maxLines"/> lines).</summary>
-    void Para(string text, float x, float y, float w, int fs, Color c, int maxLines)
+    /// <summary>Word-wrapped paragraph (at most <paramref name="maxLines"/> lines); returns the y after the text.</summary>
+    float Para(string text, float x, float y, float w, int fs, Color c, int maxLines)
     {
         var line = "";
         int n = 0;
@@ -765,11 +766,111 @@ public partial class RewindScreen
             {
                 Gfx.Text(view, UiTheme.Body, line, x, y + fs, fs, c);
                 y += fs * 1.35f;
-                if (++n >= maxLines) return;
+                if (++n >= maxLines) return y;
                 line = word;
             }
             else line = tryLine;
         }
-        if (line.Length > 0) Gfx.Text(view, UiTheme.Body, line, x, y + fs, fs, c);
+        if (line.Length > 0) { Gfx.Text(view, UiTheme.Body, line, x, y + fs, fs, c); y += fs * 1.35f; }
+        return y;
+    }
+
+    // ---------------- AI review (this replay) ----------------
+
+    void OpenAiSettings()
+    {
+        Close(); // the replay is a modal layer: don't leave it sitting on top of Settings
+        SettingsScreen.StartPage = SettingsScreen.Page.Training;
+        Main.I.ShowSettings();
+    }
+
+    /// <summary>The AI reads this replay's measured metrics (never video) and lists what the player is doing wrong
+    /// beyond the moments already marked. The answer is cached on this screen; the user triggers the request.</summary>
+    void AiTab(Rect2 c, TrialInfo? tr)
+    {
+        bool es = Loc.Spanish;
+        float x = c.Position.X, w = c.Size.X, y = c.Position.Y;
+        int cs = UiTheme.Fs(12, k), bs = UiTheme.Fs(13, k), ns = UiTheme.Fs(11, k);
+        Gfx.Text(view, UiTheme.HudWide, es ? "ANÁLISIS DE LA IA" : "AI ANALYSIS", x, y + cs, cs, UiTheme.Dim);
+        y += cs + 14 * k;
+        if (!NimCoach.ShouldAnalyze(Main.I.Settings) && !DevAiFixture)
+        {
+            y = Para(es
+                ? "La IA está desactivada o no configurada. Actívala en Ajustes → Gameplay (clave propia o el modelo local) y vuelve a este replay."
+                : "AI is turned off or not configured. Enable it in Settings → Gameplay (your own key or the local model) and come back to this replay.",
+                x, y, w, bs, UiTheme.Dim, 4);
+            y += 14 * k;
+            Button(new Rect2(x, y, Mathf.Min(250 * k, w), 44 * k), es ? "ABRIR AJUSTES" : "OPEN SETTINGS", OpenAiSettings, accent: true, fs: 14);
+            return;
+        }
+        if (ai == null && !aiPending && aiError.Length == 0)
+        {
+            y = Para(es
+                ? "La IA lee las métricas medidas de este replay (no vídeo) y señala qué más estás haciendo mal y cómo corregirlo."
+                : "The AI reads this replay's measured metrics (not video) and flags what else you're doing wrong and how to fix it.",
+                x, y, w, bs, UiTheme.TextSoft, 4);
+            y += 14 * k;
+            Button(new Rect2(x, y, Mathf.Min(280 * k, w), 46 * k), es ? "ANALIZAR ESTE REPLAY" : "REVIEW THIS REPLAY", StartAiReview, accent: true, fs: 14);
+            return;
+        }
+        if (aiPending)
+        {
+            string dots = new string('.', 1 + (int)(aiSpinT * 2f % 3));
+            Gfx.Text(view, UiTheme.Body, (es ? "La IA está revisando el replay" : "The AI is reviewing the replay") + dots, x, y + bs, bs, UiTheme.Text);
+            y += bs + 10 * k;
+            y = Para(es
+                ? "Contrasta tus disparos, flicks y estadísticas con tu propio patrón medido en esta partida."
+                : "It contrasts this run's shots, flicks and stats against your own measured pattern.",
+                x, y, w, UiTheme.Fs(12, k), UiTheme.Dim, 3);
+            return;
+        }
+        if (aiError.Length > 0)
+        {
+            y = Para((es ? "No se pudo analizar: " : "Couldn't analyse: ") + aiError, x, y, w, bs, UiTheme.Warn, 4);
+            y += 14 * k;
+            Button(new Rect2(x, y, 200 * k, 44 * k), es ? "REINTENTAR" : "RETRY", StartAiReview, accent: true, fs: 14);
+            return;
+        }
+        var r = ai!;
+        Gfx.Text(view, UiTheme.HudWide, es ? "QUÉ ESTÁS HACIENDO MAL" : "WHAT YOU'RE DOING WRONG", x, y + cs, cs, UiTheme.Warn);
+        y += cs + 10 * k;
+        y = Para(r.Summary, x, y, w, UiTheme.Fs(15, k), UiTheme.Text, 6);
+        y += 10 * k;
+        if (r.Evidence.Length > 0)
+        {
+            foreach (var line in r.Evidence.Take(6))
+            {
+                view.DrawRect(new Rect2(x + 2 * k, y + bs * 0.32f, 6 * k, 6 * k), UiTheme.Teal);
+                y = Para(line, x + 14 * k, y, w - 14 * k, UiTheme.Fs(12, k), UiTheme.TextSoft, 2);
+                y += 2 * k;
+            }
+            y += 8 * k;
+        }
+        if (r.Tasks.Length > 0 && y < c.End.Y - 120 * k)
+        {
+            Gfx.Text(view, UiTheme.HudWide, es ? "PARA CORREGIRLO" : "TO FIX IT", x, y + cs, cs, UiTheme.Dim);
+            y += cs + 10 * k;
+            int i = 0;
+            foreach (var task in r.Tasks)
+            {
+                if (y > c.End.Y - 60 * k) break;
+                i++;
+                string name = (CoachData.DrillName(task.Drill) ?? task.Drill).ToUpperInvariant();
+                Gfx.TextFit(view, UiTheme.Display, $"{i}. {name} · {task.Minutes} MIN", x, y + UiTheme.Fs(16, k), UiTheme.Fs(16, k), UiTheme.Text, w);
+                y += UiTheme.Fs(16, k) + 6 * k;
+                y = Para(task.Reason, x + 12 * k, y, w - 12 * k, UiTheme.Fs(12, k), UiTheme.Dim, 2);
+                y += 8 * k;
+            }
+            var t0 = r.Tasks[0];
+            string drill = t0.Drill;
+            if (y + 46 * k <= c.End.Y)
+                Button(new Rect2(x, y, Mathf.Min(230 * k, w), 40 * k), es ? "EMPEZAR A ENTRENAR" : "START TRAINING",
+                    () => CoachData.StartDrill(drill, new CoachData.Focus(drill, CoachData.DrillName(drill), t0.Instructions.FirstOrDefault() ?? t0.Reason)),
+                    accent: true, fs: 13);
+            y += 40 * k + 8 * k;
+        }
+        Gfx.TextFit(view, UiTheme.Body, es
+            ? "Basado en las métricas medidas de este replay; la IA no inventa datos."
+            : "Based on this replay's measured metrics; the AI invents nothing.", x, Mathf.Min(y + UiTheme.Fs(11, k), c.End.Y - 2 * k), ns, UiTheme.Faint, w);
     }
 }

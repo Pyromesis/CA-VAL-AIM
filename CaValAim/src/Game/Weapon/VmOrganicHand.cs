@@ -626,7 +626,9 @@ static class VmOrganicHand
             float u = Mathf.Clamp((z - strapEnd) / span, 0f, 1f);
             float env = Mathf.SmoothStep(0.03f, 0.16f, u) * Mathf.SmoothStep(1f, 0.88f, u);
             float fold = 0.60f * Mathf.Sin(u * 24.0f + 0.6f) + 0.40f * Mathf.Sin(u * 13.0f + 2.4f);
-            float r = prof[i].R * (1f + 0.070f * fold * env);
+            // Match the fuller imported profile after the cuff, keeping the wrist socket unchanged.
+            float width = 1f + 0.20f * Mathf.SmoothStep(0f, 0.30f, u);
+            float r = prof[i].R * width * (1f + 0.070f * fold * env);
             var ctr = new Vector3(0.005f * u * u, -0.013f * u * u, z);
             centers.Add(ctr);
             for (int j = 0; j <= seg; j++)

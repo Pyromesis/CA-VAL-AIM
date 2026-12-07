@@ -83,3 +83,7 @@ $RECYCLE.BIN/
 
 # Local extracted map set (junction to dist-maps/maps), not redistributed
 /maps
+
+# Local Shorts/media production (working files, ~48 GB; never committed or shipped)
+/.motion-production/
+

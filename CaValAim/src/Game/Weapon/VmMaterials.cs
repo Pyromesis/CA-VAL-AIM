@@ -77,17 +77,15 @@ public sealed class VmMaterials
             switch (k)
             {
                 case "gunbody":
-                    // Satin coated metal: broad highlights describe the chamfers without a plastic mirror finish.
-                    return Make(src, 0.34f, 0.37f, 0.55f, 0.42f, 0.25f, 105f);
+                    return Make(src, 0.42f, 0.41f, 0.52f, 0.30f, 0.29f, 92f);
                 case "gunmetal":
                 {
-                    var metal = Make(src, 0.68f, 0.28f, 0.58f, 0.55f, 0.24f, 112f);
-                    metal.SetShaderParameter("brushed", 0.65f);
+                    var metal = Make(src, 0.69f, 0.34f, 0.54f, 0.42f, 0.27f, 98f);
+                    metal.SetShaderParameter("brushed", 0.52f);
                     return metal;
                 }
                 case "gunpoly":
-                    // Polymer stays dielectric, but a satin clear layer separates it from rubber and cavities.
-                    return Make(src, 0.0f, 0.52f, 0.46f, 0.45f, 0.22f, 126f);
+                    return Make(src, 0.0f, 0.61f, 0.40f, 0.32f, 0.24f, 108f);
                 case "gunmag":
                     return Make(src, 0.16f, 0.43f, 0.50f, 0.42f, 0.30f, 150f);
                 case "gundark":
@@ -109,9 +107,9 @@ public sealed class VmMaterials
                     return Make(src, 0.0f, 0.54f, 0.42f, 0.45f, 0.30f, 190f);
                 case "gunaccent":
                 {
-                    var m = Make(src, 0.18f, 0.38f, 0.52f, 0.24f, 0.34f, 80f);
+                    var m = Make(src, 0.24f, 0.46f, 0.48f, 0.19f, 0.30f, 80f);
                     m.SetShaderParameter("emission_color", src);
-                    m.SetShaderParameter("emission_energy", 0.045f);
+                    m.SetShaderParameter("emission_energy", 0.10f);
                     return m;
                 }
             }

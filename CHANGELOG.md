@@ -2,6 +2,26 @@
 
 ## [Unreleased]
 
+## [2.18.0] - 2026-12-07
+
+### Added
+
+- **AI review inside Rewind**: a new AI tab shows concrete, data-backed notes about this run — measured from the run's own telemetry (never a video) — plus a few practice tasks matched to what the data shows. It uses the AI provider or local model configured in Settings and is optional; without one the tab says what is missing and what to set up.
+
+### Changed
+
+- First-person weapons rebuilt: **Vandal/Phantom** get M-LOK-style handguard slots, layered receiver cladding with accent plates and a revised muzzle brake; the whole arsenal gets a darker satin finish pass (gunmetal, polymer, mags) and revised hands, sleeve and accents; the Ghost suppressor is reshaped.
+- The 3D Rewind rebuilds the map at the configured quality instead of forcing medium quality.
+
+### Fixed
+
+- **Sensitivity search never adapted while enabled.** With "Find sensitivity" on, the live search never adjusted the sensitivity (it stayed on the Valorant/custom one). The live coach now also runs silently (its on-screen cues stay off if you turned them off) so the search receives evidence, and the search's first-shot evidence no longer discards virtually every attempt (the required 0.3 s of silence before the flick excluded nearly every engagement). When the search is off, the behaviour is unchanged.
+
+### Verified
+
+- Full self-test: **Coach cases, local-AI fixtures, drill previews, reaction games**, all playable routines, smoke runs, 3D Rewind sidecars, movement, cultures, sensitivity and input checks.
+- Headless drills driven by a simulated player confirm the live sensitivity search now lowers the sens on repeated overshooting (0.33 → 0.29) and raises it on repeated undershooting (0.33 → 0.36), and does nothing when off.
+
 ## [2.17.0] - 2026-11-30
 
 ### Added

@@ -43,8 +43,15 @@ public static class ProceduralArsenal
             case WeaponKind.Classic: Pistol(k, slide: 0.165f, h: 0.030f, frameCol: 0, ported: false); k.AccentCol = new Color(0.75f, 0.12f, 0.10f); break;
             case WeaponKind.Ghost:
                 Pistol(k, slide: 0.160f, h: 0.028f, frameCol: 1, ported: false);
-                k.Metal.FacetTubeZ(-0.330f, -0.150f, 0.0145f, 0.0145f, 12, 1f, 1f, T(0f, 0.055f, 0f));        // suppressor
-                for (int i = 0; i < 4; i++) k.Dark.FacetTubeZ(-0.30f + i * 0.035f, -0.296f + i * 0.035f, 0.0150f, 0.0150f, 12, 1f, 1f, T(0f, 0.055f, 0f));
+                var bore = T(0f, 0.055f, 0f);
+                k.Metal.FacetTubeZ(-0.321f, -0.160f, 0.0145f, 0.0153f, 20, 1f, 1f, bore);
+                k.Dark.FacetTubeZ(-0.332f, -0.321f, 0.0122f, 0.0145f, 20, 1f, 1f, bore);
+                k.Metal.FacetTubeZ(-0.163f, -0.150f, 0.0153f, 0.0172f, 20, 1f, 1f, bore);
+                for (int i = 0; i < 3; i++)
+                {
+                    float ring = -0.292f + i * 0.046f;
+                    k.Dark.FacetTubeZ(ring, ring + 0.005f, 0.0158f, 0.0158f, 20, 1f, 1f, bore);
+                }
                 k.Muzzle = new Vector3(0f, 0.055f, -0.335f);
                 k.AccentCol = new Color(0.10f, 0.55f, 0.62f);
                 break;

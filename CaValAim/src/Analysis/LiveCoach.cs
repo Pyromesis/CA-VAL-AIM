@@ -27,6 +27,9 @@ public sealed class LiveCoach
     TelemetryEvent? latestChange;
     float nextCheck = 3f, lastTipAt = -99f, observedChangeAt = -1;
     public LiveTip? Current { get; private set; }
+    /// <summary>When false the coach only feeds the live sensitivity search (flick evidence) and never emits cues:
+    /// used when the sensitivity search is active but the player turned the live coach cues off.</summary>
+    public bool CoachTipsEnabled { get; init; } = true;
     public LiveSensitivity.Evidence? SensitivityEvidence => flick?.Sensitivity;
     public float? SensitivitySearchSince { get; set; }
     public readonly List<LiveTip> History = new();
@@ -61,6 +64,7 @@ public sealed class LiveCoach
         if (Current != null && now - Current.At > Show) Current = null;
         if (stableSensitivity && (staticDrill || botDrill)) PollFlicks(now);
         if (!stableSensitivity) flick = null;
+        if (!CoachTipsEnabled) return; // search-only coach: telemetry evidence, no cues
         if (now < nextCheck) return;
         nextCheck = now + Every;
         if (now - lastTipAt < MinGap) return;
@@ -140,9 +144,13 @@ public sealed class LiveCoach
                         corrections += r.Nc;
                         if (r.Over) { over++; overDeg += r.S; overPct += r.S / r.A; overR += r.R; }
                         else if (r.Under) under++;
+                        // The evidence only needs the target static under a steady hand: the player's previous shot
+                        // usually happens right before this flick (fast drills), so the quiet-weapon pre-window would
+                        // reject essentially every attempt and the search would never adapt. Recoil recovery is not
+                        // what decides over/under; the end point of the primary does.
                         if (first == null || r.Bot || r.TsP < evidenceFrom || !first.TryGetValue(r.TrialId, out var shot)
                             || Math.Abs(shot.T - r.TShot) > .001f || !shot.Accurate || shot.Speed > .25f
-                            || !RunAnalysis.CleanAimSample(p, r, requireQuietWeapon: snap.Weapon != "None")) continue;
+                            || !RunAnalysis.CleanAimSample(p, r, requireQuietWeapon: false)) continue;
                         first.Remove(r.TrialId);
                         attempts++;
                         if (shot.Hit) { hits++; continue; }

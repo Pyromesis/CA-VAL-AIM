@@ -128,7 +128,7 @@ public partial class ReplayStage : Node3D
             case 1:
             {
                 var h = Rec.Header;
-                int q = Math.Min(Quality, 2);
+                int q = Quality;
                 sw.Restart();
                 env = map != null ? Environments.BuildMap(map, q) : Environments.BuildRange(extras, q);
                 solid = env.Solid;

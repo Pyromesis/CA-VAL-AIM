@@ -226,11 +226,11 @@ public partial class Viewmodel : Node3D
             }
         }
 
-        var glove = mats.Make(new Color(0.16f, 0.17f, 0.17f), 0f, 0.83f, 0.33f, 0.24f, 0.19f, 360f);
-        var pad = mats.Make(new Color(0.23f, 0.25f, 0.23f), 0f, 0.76f, 0.34f, 0.18f, 0.17f, 210f);
-        var sleeve = mats.Make(new Color(0.32f, 0.37f, 0.34f), 0f, 0.89f, 0.32f, 0.58f, 0.16f, 280f);
-        var accent = mats.Make(new Color(0.53f, 0.27f, 0.12f), 0f, 0.72f, 0.34f, 0.16f, 0.14f, 200f);
-        var skin = mats.Make(new Color(0.53f, 0.34f, 0.25f), 0f, 0.82f, 0.30f, 0.18f, 0.16f, 300f);
+        var glove = mats.Make(new Color(0.11f, 0.125f, 0.14f), 0f, 0.75f, 0.35f, 0.20f, 0.16f, 280f);
+        var pad = mats.Make(new Color(0.20f, 0.245f, 0.26f), 0f, 0.81f, 0.32f, 0.16f, 0.18f, 210f);
+        var sleeve = mats.Make(new Color(0.235f, 0.285f, 0.270f), 0f, 0.9f, 0.28f, 0.40f, 0.18f, 245f);
+        var accent = mats.Make(new Color(0.57f, 0.245f, 0.085f), 0.12f, 0.52f, 0.40f, 0.12f, 0.17f, 180f);
+        var skin = mats.Make(new Color(0.415f, 0.320f, 0.268f), 0f, 0.74f, 0.22f, 0.10f, 0.16f, 300f);
         var se = pose.Support.ElbowLocal;
         gripHand = new MeshInstance3D { Name = "GripHand", Mesh = VmHands.Build(pose.Grip.Shape, left,
             pose.Grip.ElbowLocal, glove, pad, sleeve, accent, skin, mirrorView: left) };

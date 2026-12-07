@@ -85,7 +85,8 @@ public partial class RewindScreen
     void StartStage(ReplayRecording r)
     {
         rec = r;
-        int q = Math.Min(Main.I?.Settings.Quality ?? 1, 2); // replay quality: no SDFGI / volumetric fog / SSR
+        int quality = Main.I?.Settings.Quality ?? 1;
+        int q = CaptureView ? quality : Math.Min(quality, 2);
         ReplayStage? s = null;
         try
         {

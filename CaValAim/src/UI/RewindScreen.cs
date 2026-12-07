@@ -10,7 +10,7 @@ namespace CaValAim.UI;
 /// Rewind: replays one run from its telemetry. Main panel = the player's view (crosshair fixed at the centre, the target
 /// where it was relative to it, a fading trail of its path, bullets as hit / miss dots); timeline across the bottom with
 /// every engagement and the run's moments (scrub, play / pause, speed, previous / next moment); side panel with this
-/// engagement's numbers and three run charts (shots, time to hit, flick directions). Opened from the results screen, the
+/// engagement's numbers and four run views (shots, time to hit, flick directions, the AI's take on this replay). Opened from the results screen, the
 /// coach review and the profile's "Show me"; when opened on a moment code it cycles and loops only those moments.
 /// Works while the results screen is frozen (process mode Always) and takes all input until closed.
 /// Drawing lives in RewindDraw.cs.
@@ -18,6 +18,7 @@ namespace CaValAim.UI;
 public partial class RewindScreen : CanvasLayer
 {
     static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+    static bool CaptureView => CmdLine.Dev && CmdLine.Has("--rewind-capture-view");
     public static readonly float[] Speeds = { 0.25f, 0.5f, 1f };
 
     readonly RunTelemetry run;
@@ -31,7 +32,7 @@ public partial class RewindScreen : CanvasLayer
     public float StartAt = -1f;
     public bool StartPaused;
     public int StartZoom = 1;
-    /// <summary>Initial side tab (0 shots, 1 time to hit, 2 flick directions); -1 = the first with data.</summary>
+    /// <summary>Initial side tab (0 shots, 1 time to hit, 2 flick directions, 3 AI review); -1 = the first with data.</summary>
     public int StartTab = -1;
     public Action? Closed;
 
@@ -51,6 +52,12 @@ public partial class RewindScreen : CanvasLayer
     float k = 1f;
     Rect2 eyeRect, side, tlArea, track;
     readonly List<(Rect2 R, Action Act)> buttons = new();
+    // AI review of this replay (runs off the measured telemetry, never a video)
+    float aiSpinT;
+    bool aiPending;
+    NimCoachResult? ai;
+    string aiError = "";
+    int aiReqId;
 
     public RewindScreen(RunTelemetry run, RunInsights? insights = null, string? focusCode = null)
     {
@@ -83,6 +90,7 @@ public partial class RewindScreen : CanvasLayer
         if (StartPaused) playing = false;
         if (ins == null) insTask = RewindData.Insights(run);
         else SetupMoments();
+        if (CmdLine.Dev && CmdLine.Has("--rewind-ai")) StartAiReview();
         Input.MouseMode = Input.MouseModeEnum.Visible;
         UiTheme.ClickSound();
     }
@@ -142,6 +150,7 @@ public partial class RewindScreen : CanvasLayer
             }
         }
         if (!Focused) mi = MomentAt(t);
+        if (aiPending) aiSpinT += dt;
         Process3D(dt);
         view.QueueRedraw();
         if (eye.Visible) eye.QueueRedraw();
@@ -261,11 +270,93 @@ public partial class RewindScreen : CanvasLayer
         QueueFree();
     }
 
-    // ---- tabs: 0 shots, 1 time to hit, 2 flick directions (only those with data) ----
+    /// <summary>Dev-only: "rewind-ai-fixture" fills the AI tab with a canned result (no network), so the layout can be checked.</summary>
+    static bool DevAiFixture => CmdLine.Dev && CmdLine.Has("--rewind-ai-fixture");
 
-    static readonly string[] TabNames = { "SHOTS", "TIME TO HIT", "DIRECTIONS" };
+    void StartAiReview()
+    {
+        if (aiPending) return;
+        if (DevAiFixture)
+        {
+            aiPending = true; aiError = ""; ai = null; aiSpinT = 0f;
+            int fixtureId = ++aiReqId;
+            _ = Task.Run(async () =>
+            {
+                await Task.Delay(900);
+                bool es = Loc.Spanish;
+                Callable.From(() =>
+                {
+                    if (!IsInstanceValid(this) || fixtureId != aiReqId) return;
+                    aiPending = false;
+                    ai = new NimCoachResult(
+                        es ? "Tus fallos se concentran en los primeros disparos: abres alto y llegas pasado en los flicks largos. La sensación es buena; el problema es la velocidad inicial, no el ajuste."
+                           : "Your misses cluster in first shots: you open high and arrive past the target on long flicks. Your sens is fine; the issue is initial speed, not the setting.",
+                        new[]
+                        {
+                            "shot.first_acc: 0.38",
+                            "flick.over_share: 0.71",
+                            "move.moving_shot_pct: 34",
+                            "react.median_ms: 268",
+                        },
+                        new[]
+                        {
+                            new NimCoachTask("flick", 8, es
+                                ? "Entrena el frenado: mira el sobreimpulso y compensa antes del clic."
+                                : "Train the brake: watch the overshoot and settle before clicking.",
+                                es ? new[] { "Toca el objetivo, frena y confirma antes de disparar.", "Empieza con flicks cortos y alarga el recorrido poco a poco." }
+                                   : new[] { "Touch the target, brake, then click.", "Start with short flicks and lengthen the travel gradually." }),
+                            new NimCoachTask("counterstrafe", 6, es
+                                ? "Suelta la tecla antes de disparar; un tercio de tus balas van en movimiento."
+                                : "Release the key before firing; a third of your bullets are on the move.",
+                                es ? new[] { "Haz strafe, suelta y dispara solo parado.", "Escucha tu propia parada antes del clic." }
+                                   : new[] { "Strafe, release, then fire only while stopped.", "Hear your own stop before the click." }),
+                        });
+                }).CallDeferred();
+            });
+            return;
+        }
+        var telemetry = run;
+        Dictionary<string, float> metrics;
+        try { metrics = Coach.Summarize(telemetry); }
+        catch (Exception e) { aiError = e.Message; return; }
+        if (metrics.Count < 10)
+        {
+            aiError = Loc.Spanish ? "No hay suficientes datos medidos en esta ronda." : "Not enough measured data in this run.";
+            return;
+        }
+        aiPending = true;
+        aiError = "";
+        ai = null;
+        aiSpinT = 0f;
+        int id = ++aiReqId;
+        _ = Task.Run(async () =>
+        {
+            NimCoachResponse resp;
+            try
+            {
+                var review = Coach.ReviewRun(telemetry, metrics, telemetry.Tier);
+                var fetch = await NimCoach.FetchAsync(NimCoach.BuildRequest(telemetry, review), 25).ConfigureAwait(false);
+                resp = fetch.Error.Length > 0
+                    ? new NimCoachResponse(null, fetch.Error, fetch.Seconds)
+                    : NimCoach.ValidateResponse(fetch.Content, review, fetch.Seconds);
+            }
+            catch (Exception e) { resp = new NimCoachResponse(null, e.Message, 0); }
+            Callable.From(() =>
+            {
+                if (!IsInstanceValid(this) || id != aiReqId) return;
+                aiPending = false;
+                ai = resp.Analysis;
+                aiError = resp.Analysis != null ? "" : (resp.Error.Length > 0 ? resp.Error : "error");
+                view?.QueueRedraw();
+            }).CallDeferred();
+        });
+    }
 
-    bool HasTab(int i) => ins != null && i switch
+    // ---- tabs: 0 shots, 1 time to hit, 2 flick directions, 3 AI review (always available) ----
+
+    static string[] TabNames => Loc.Spanish ? new[] { "DISPAROS", "TIEMPO AL IMPACTO", "DIRECCIONES", "IA" } : new[] { "SHOTS", "TIME TO HIT", "DIRECTIONS", "AI" };
+
+    bool HasTab(int i) => i == 3 || ins != null && i switch
     {
         0 => ins.Scatter.Count > 0 || ins.Shots > 0,
         1 => ins.Ttk.N > 0,
@@ -281,9 +372,9 @@ public partial class RewindScreen : CanvasLayer
 
     void NextTab()
     {
-        for (int d = 1; d <= 3; d++)
+        for (int d = 1; d <= 4; d++)
         {
-            int i = ((tab < 0 ? 0 : tab) + d) % 3;
+            int i = ((tab < 0 ? 0 : tab) + d) % 4;
             if (HasTab(i)) { tab = i; return; }
         }
     }
@@ -296,6 +387,13 @@ public partial class RewindScreen : CanvasLayer
     {
         laidOut = size;
         k = Mathf.Min(size.Y / 1080f, size.X / 1920f);
+        if (CaptureView)
+        {
+            eyeRect = new Rect2(Vector2.Zero, size);
+            foreach (var surface in new Control?[] { eye, over, svc })
+                if (surface != null) { surface.Position = Vector2.Zero; surface.Size = size; }
+            return;
+        }
         float m = 36 * k, left = m, right = size.X - m;
         float contentTop = 124 * k;
         float tlH = 44 * k + 30 * k + 40 * k + 56 * k;
@@ -323,6 +421,7 @@ public partial class RewindScreen : CanvasLayer
         buttons.Clear();
         var size = view.GetViewportRect().Size;
         view.DrawRect(new Rect2(Vector2.Zero, size), new Color(0.02f, 0.035f, 0.05f, 1f));
+        if (CaptureView) return;
         var line = new Color(1, 1, 1, 0.015f);
         for (float x = -size.Y; x < size.X; x += 46 * k) view.DrawLine(new Vector2(x, size.Y), new Vector2(x + size.Y * 0.58f, 0), line, 1f);
 

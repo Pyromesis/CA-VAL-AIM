@@ -2,6 +2,26 @@
 
 ## [Unreleased]
 
+## [2.18.0] - 2026-12-07
+
+### Añadido
+
+- **Revisión con IA dentro de Rewind**: una nueva pestaña de IA muestra observaciones concretas basadas en datos sobre esta ronda — medidas de la propia telemetría de la ronda (nunca un vídeo) — más varias tareas de práctica acordes con lo que muestran los datos. Usa el proveedor de IA o el modelo local configurado en Ajustes y es opcional; sin ninguno, la pestaña explica qué falta y qué configurar.
+
+### Cambiado
+
+- Armas en primera persona rehechas: **Vandal/Phantom** ganan ranuras tipo M-LOK en el guardamanos, blindaje por capas en el receptor con placas de acento y un freno de boca revisado; todo el arsenal estrena un acabado satinado más oscuro (gunmetal, polímero, cargadores) y manos, manga y acentos revisados; supresor del Ghost rediseñado.
+- El Rewind 3D reconstruye el mapa con la calidad configurada en lugar de forzar calidad media.
+
+### Corregido
+
+- **La búsqueda de sensibilidad nunca se adaptaba estando activada.** Con "Buscar sensibilidad" activado, la búsqueda en vivo nunca ajustaba la sensibilidad (se quedaba en la de Valorant/personalizada). El coach en vivo ahora también corre en silencio (sus avisos en pantalla siguen desactivados si los tenías desactivados) para que la búsqueda reciba evidencia, y la evidencia de primeros disparos de la búsqueda ya no descarta prácticamente todos los intentos (los 0,3 s de silencio exigidos antes del flick excluían casi todos los enfrentamientos). Con la búsqueda desactivada, el comportamiento no cambia.
+
+### Verificado
+
+- Suite completa: **casos de Coach, fixtures locales de IA, previews de ejercicios, juegos de reacción**, todas las rutinas, smoke runs, sidecars de 3D Rewind, movimiento, culturas, sensibilidad y controles.
+- Runs headless con un jugador simulado confirman que la búsqueda en vivo baja la sens ante sobrepasos repetidos (0,33 → 0,29) y la sube ante cortes repetidos (0,33 → 0,36), y no hace nada cuando está desactivada.
+
 ## [2.17.0] - 2026-11-30
 
 ### Añadido

@@ -385,9 +385,14 @@ public partial class GameSession : Node3D, IGame
         };
         feedbackCounter = !Demo && !CoachSuspended ? new TrainingFeedbackCounter(TrainingFeedbackCounter.Tracks(Telemetry)) : null;
         // The coach during the run (Analysis/LiveCoach): never in a preview; every drill with a gun or a reaction test.
+        // The sensitivity search needs the same live evidence even when the coach cues are off, so the coach is
+        // created for it too — with cues silenced — otherwise the search never receives data and the Valorant sens stays on.
         lastRecordedSens = Telemetry.Sens;
-        Live = !Demo && !CoachSuspended && SensComparisonTrial == null && (GuidedPractice || Main.I.Settings.LiveCoach)
-            && Mode.Key is not ("sensfinder" or "xhairfinder") ? new Analysis.LiveCoach(Telemetry, Mode.Key, Mode.Movement) : null;
+        bool liveCues = GuidedPractice || Main.I.Settings.LiveCoach;
+        bool searchWanted = Main.I.Settings.LiveSensitivityEnabled && CanSearchSensitivity;
+        Live = !Demo && !CoachSuspended && SensComparisonTrial == null && (liveCues || searchWanted)
+            && Mode.Key is not ("sensfinder" or "xhairfinder") ? new Analysis.LiveCoach(Telemetry, Mode.Key, Mode.Movement)
+            { CoachTipsEnabled = liveCues } : null;
         if (Main.I.Settings.LiveSensitivityEnabled && CanSearchSensitivity) StartSensitivitySearch();
         replay = Demo || CoachSuspended ? null : StartReplay(extras); // before Begin: it spawns the first bots / targets
         Mode.Begin(this);
@@ -1402,7 +1407,8 @@ public partial class GameSession : Node3D, IGame
         float baseline = Main.I.SensFor(SensSection);
         var saved = st.LiveSensitivityValues?.GetValueOrDefault(SensSection);
         float? resume = saved != null && saved.Matches(baseline, st.Dpi) ? saved.Candidate : null;
-        Live ??= new Analysis.LiveCoach(Telemetry, Mode.Key, Mode.Movement);
+        Live ??= new Analysis.LiveCoach(Telemetry, Mode.Key, Mode.Movement)
+        { CoachTipsEnabled = GuidedPractice || Main.I.Settings.LiveCoach };
         SensSearch = new Analysis.LiveSensitivity(baseline, Now, resume);
         if (Now == 0)
         {
