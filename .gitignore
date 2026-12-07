@@ -43,9 +43,6 @@ dist/
 /tools/innosetup/
 /tools/ffmpeg/
 /tools/wingetcreate/
-/tools/media/ffmpeg-full/
-/tools/media/models/
-/tools/media/.venv/
 
 # ---- Extracted real-map assets (local only; not redistributed) ----
 # The optional Riot-extracted GLBs/collision and Unreal reader libraries stay on the
