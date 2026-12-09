@@ -28,7 +28,7 @@ public partial class TaskStudioScreen : ScreenBase
     DrawBox? spinner;
     LineEdit? nameBox, searchBox, promptBox;
     string? focusKind;
-    bool devStarted;
+    bool devStarted, devChecked;
 
     static string L(string en, string es) => Loc.Spanish ? es : en;
     float DraftMinutes => draft.Sum(t => t.Minutes);
@@ -42,6 +42,11 @@ public partial class TaskStudioScreen : ScreenBase
         {
             devStarted = true;
             if (CmdLine.Has("--taskstudio-ai-fixture")) Callable.From(() => StartAi(fixture: true)).CallDeferred();
+        }
+        if (Main.I.Dev && !devChecked && CmdLine.Has("--taskstudio-check"))
+        {
+            devChecked = true;
+            Callable.From(RunDevCheck).CallDeferred();
         }
     }
 
@@ -442,6 +447,60 @@ public partial class TaskStudioScreen : ScreenBase
                 else { status = L($"The AI answer was rejected ({err}). Try the local suggestion.", $"La respuesta de la IA fue rechazada ({err}). Prueba la sugerencia local."); statusKind = "err"; Changed(); }
             }).CallDeferred();
         });
+    }
+
+    /// <summary>Dev end-to-end check: local parse appends tasks, saving writes a real playlist, an optional live
+    /// provider round-trip appends AI tasks, and starting the session enters the first drill. Quits with PASS/FAIL.</summary>
+    async void RunDevCheck()
+    {
+        var fails = new List<string>();
+        void Check(bool ok, string label)
+        {
+            GD.Print((ok ? "  PASS " : "  FAIL ") + label);
+            if (!ok) fails.Add(label);
+        }
+        draft.Clear();
+        Append(TaskIntent.ParseLocal("10 min de flicks y 5 min de counterstrafe", drills));
+        Check(draft.Count == 2 && draft[0].Drill == "flick" && draft[0].Minutes == 10f && draft[1].Drill == "counterstrafe" && draft[1].Minutes == 5f,
+            "local parse appends flicks 10 min + counterstrafe 5 min");
+        sessionName = "CHECK SESION";
+        var saved = SaveSession(start: false);
+        Check(saved != null && saved.Modes.Count == 2 && saved.MinutesAt(0) == 10f && saved.MinutesAt(1) == 5f
+            && saved.SensAt(0) == 1f && saved.RecoilAt(0) == (CoachPlan.RecoilFor("flick").Advice == RecoilAdvice.On),
+            "save writes the playlist with minutes, sensitivity and per-task recoil");
+
+        if (CmdLine.Has("--taskstudio-live"))
+        {
+            promptText = "10 min de flicks y 5 min de counterstrafe";
+            Check(NimCoach.ShouldAnalyze(Main.I.Settings), "live AI: a provider or local model is configured");
+            if (!fails.Contains("live AI: a provider or local model is configured"))
+            {
+                int before = draft.Count;
+                StartAi(fixture: false);
+                float waited = 0f;
+                while (aiPending && waited < 60f) { await Task.Delay(250); waited += 0.25f; }
+                Check(!aiPending, $"live AI: request finished in {waited:0}s");
+                if (statusKind == "err") GD.Print("[taskstudio-check] live status: " + status);
+                Check(draft.Count > before, $"live AI: provider tasks appended ({draft.Count - before} new)");
+            }
+        }
+
+        // Start last: entering the session replaces this screen, so schedule the verdict before kicking it off.
+        var tree = GetTree();
+        tree.CreateTimer(4f).Timeout += () =>
+        {
+            GD.Print(fails.Count == 0 ? "[taskstudio-check] RESULT: PASS" : $"[taskstudio-check] RESULT: FAIL - {string.Join("; ", fails)}");
+            tree.Quit(fails.Count == 0 ? 0 : 1);
+        };
+        try
+        {
+            var started = SaveSession(start: true);
+            Check(started != null && started.Modes.Count == draft.Count, "start flow saves and enters the first drill");
+        }
+        catch (Exception e)
+        {
+            Check(false, "start flow threw: " + e.Message);
+        }
     }
 
     void RestoreFocus()

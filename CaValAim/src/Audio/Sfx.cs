@@ -53,21 +53,43 @@ public partial class Sfx : Node
     public override void _Ready()
     {
         I = this;
-        for (int i = 0; i < 24; i++) { var p = new AudioStreamPlayer(); AddChild(p); players2D.Add(p); }
+        SetupGameBus();
+        for (int i = 0; i < 24; i++) { var p = new AudioStreamPlayer { Bus = "Game" }; AddChild(p); players2D.Add(p); }
         for (int i = 0; i < 24; i++)
         {
-            var p = new AudioStreamPlayer3D { AttenuationModel = AudioStreamPlayer3D.AttenuationModelEnum.Disabled, MaxDistance = 0, PanningStrength = 0.85f };
+            var p = new AudioStreamPlayer3D { Bus = "Game", AttenuationModel = AudioStreamPlayer3D.AttenuationModelEnum.Disabled, MaxDistance = 0, PanningStrength = 0.85f };
             AddChild(p);
             players3D.Add(p);
         }
-        for (int i = 0; i < 8; i++) { var p = new AudioStreamPlayer(); AddChild(p); cues2D.Add(p); }
+        for (int i = 0; i < 8; i++) { var p = new AudioStreamPlayer { Bus = "Game" }; AddChild(p); cues2D.Add(p); }
         for (int i = 0; i < 12; i++)
         {
-            var p = new AudioStreamPlayer3D { AttenuationModel = AudioStreamPlayer3D.AttenuationModelEnum.Disabled, MaxDistance = 0, PanningStrength = 1f };
+            var p = new AudioStreamPlayer3D { Bus = "Game", AttenuationModel = AudioStreamPlayer3D.AttenuationModelEnum.Disabled, MaxDistance = 0, PanningStrength = 1f };
             AddChild(p); cues3D.Add(p);
         }
         LoadRecorded();
         Build();
+    }
+
+    /// <summary>Every game sound goes through one "Game" bus: a gentle compressor glues overlapping shots and
+    /// feedback together and a limiter ceiling keeps the summed peaks under 0 dBFS instead of clipping harshly
+    /// when a spray, a headshot ding and an enemy shot land in the same frame. Synthesis peaks are already
+    /// normalised; this only tames sums. UI clicks ride the same bus at low level and are unaffected in practice.</summary>
+    static void SetupGameBus()
+    {
+        if (AudioServer.GetBusIndex("Game") >= 0) return;
+        int idx = AudioServer.BusCount;
+        AudioServer.AddBus();
+        AudioServer.SetBusName(idx, "Game");
+        AudioServer.SetBusSend(idx, "Master");
+        AudioServer.AddBusEffect(idx, new AudioEffectCompressor
+        {
+            Threshold = -16f, Ratio = 3f, AttackUs = 800f, ReleaseMs = 120f, Mix = 0.85f,
+        });
+        AudioServer.AddBusEffect(idx, new AudioEffectHardLimiter
+        {
+            CeilingDb = -1.5f,
+        });
     }
 
     /// <summary>CC0 recordings and separately attributed original flash events. See CREDITS.md.</summary>
