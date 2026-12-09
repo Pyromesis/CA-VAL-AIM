@@ -436,7 +436,7 @@ public partial class BotCharacter : Node3D
         float cwalkTs = Mathf.Clamp(speed / 0.6f, 0.8f, 2.4f) * dirSign;
         // Skeleton culling: advancing the animation tree (and the bone overrides it triggers) is the hot path
         // with many bots alive. Off-screen or very far bots freeze their pose (footsteps/effects below still
-        // run, so audio cues stay honest); distant visible bots advance at 30 Hz. Dying bots never cull.
+        // run, so audio cues stay honest); visible bots beyond 25 m advance at 30 Hz. Dying bots never cull.
         bool advance = true;
         float advanceDt = dt;
         if (!Puppet && deathT < 0 && !Dead && GetViewport()?.GetCamera3D() is { } cam)
@@ -444,7 +444,7 @@ public partial class BotCharacter : Node3D
             var to = GlobalPosition + Vector3.Up * 0.9f - cam.GlobalPosition;
             float dist = to.Length();
             if (dist > 75f || !cam.IsPositionInFrustum(cam.GlobalPosition + to)) advance = false;
-            else if (dist > 45f)
+            else if (dist > 25f)
             {
                 poseAccum += dt;
                 if (poseAccum >= 1f / 30f) { advanceDt = poseAccum; poseAccum = 0f; }
