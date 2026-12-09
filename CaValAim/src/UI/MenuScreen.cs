@@ -315,6 +315,7 @@ public partial class MenuScreen : ScreenBase
         }
         Shortcut(L("ROUTINES", "RUTINAS"), Main.I.ShowRoutines);
         Shortcut(L("PLAYLISTS", "LISTAS"), Main.I.ShowPlaylists);
+        Shortcut(L("TASK STUDIO", "CREAR TAREAS"), Main.I.ShowTaskStudio);
         Shortcut(L("FAVORITES", "FAVORITOS"), () => Main.I.ShowScreen(new FavoritesScreen()));
         Shortcut(L("AGENTS", "AGENTES"), Main.I.ShowAgents);
         Shortcut("COACH", Main.I.ShowProfile);

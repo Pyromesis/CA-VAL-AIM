@@ -243,6 +243,7 @@ public partial class Main : Node
             case "about": SettingsScreen.StartPage = SettingsScreen.Page.About; Callable.From(ShowSettings).CallDeferred(); break;
             case "stats": Callable.From(ShowStats).CallDeferred(); break;
             case "aicoach" or "ai-coach": Callable.From(ShowAiCoach).CallDeferred(); break;
+            case "taskstudio" or "tasks": Callable.From(ShowTaskStudio).CallDeferred(); break;
             case "reaction" or "reactions": Callable.From(ShowReactionStats).CallDeferred(); break;
             case "senslab" or "sens-lab": Callable.From(ShowSensLab).CallDeferred(); break;
             case "sensitivity": Callable.From(ShowSensitivity).CallDeferred(); break;
@@ -486,6 +487,7 @@ public partial class Main : Node
     public void ShowReactionStats() => SetScreen(new ReactionStatsScreen());
     public void ShowProfile() => SetScreen(new ProfileScreen());
     public void ShowAiCoach() => SetScreen(new AiCoachScreen());
+    public void ShowTaskStudio() => SetScreen(new TaskStudioScreen());
     public void ShowPractice() => SetScreen(new PracticeScreen());
     public void ShowSensLab() => SetScreen(new SensLabScreen());
     /// <summary>Focused current-sensitivity view; the complete laboratory remains <see cref="ShowSensLab"/>.</summary>

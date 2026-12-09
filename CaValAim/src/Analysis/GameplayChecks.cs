@@ -526,6 +526,55 @@ static class GameplayChecks
                 keepSensProfile, out _, out _),
             "ai profile: keeps current sensitivity without a local candidate and rejects an invented one");
 
+        var studioDrills = TaskIntent.AllowedDrills();
+        var localEs = TaskIntent.ParseLocal("10 min de flicks y 5 min de counterstrafe", studioDrills);
+        Check(localEs.Count == 2 && localEs[0].Drill == "flick" && localEs[0].Minutes == 10f
+            && localEs[1].Drill == "counterstrafe" && localEs[1].Minutes == 5f,
+            "task studio: local parser reads Spanish minutes before each drill");
+        var localEn = TaskIntent.ParseLocal("8 min tracking then 6 min of spray", studioDrills);
+        Check(localEn.Count == 2 && localEn[0].Drill == "tracking" && localEn[0].Minutes == 8f && !localEn[0].Recoil
+            && localEn[1].Drill == "spray_vandal" && localEn[1].Minutes == 6f && localEn[1].Recoil,
+            "task studio: local parser reads English requests and the coach's per-drill recoil defaults");
+        var localSens = TaskIntent.ParseLocal("flicks con sens x1.2 y spray sin recoil", studioDrills);
+        Check(localSens.Count == 2 && Math.Abs(localSens[0].Sens - 1.2f) < 0.001f && !localSens[1].Recoil,
+            "task studio: local parser picks up a sensitivity multiplier and a no-recoil request");
+        Check(TaskIntent.ParseLocal("", studioDrills).Count == 0
+            && TaskIntent.ParseLocal("quiero mejorar en general", studioDrills).Count == 0,
+            "task studio: local parser stays quiet when nothing recognizable was asked");
+        string studioAiJson = JsonSerializer.Serialize(new
+        {
+            tasks = new[]
+            {
+                new { drill = "flick", minutes = 10f, sens = 1.2f, recoil = false, note = "Brake before clicking." },
+                new { drill = "counterstrafe", minutes = 5f, sens = 1f, recoil = true, note = "Stop, then shoot." },
+            },
+        });
+        Check(TaskIntent.TryParseAiTasks(studioAiJson, studioDrills, out var studioAi, out _)
+            && studioAi.Count == 2 && studioAi[0].Drill == "flick" && studioAi[0].Minutes == 10f
+            && Math.Abs(studioAi[0].Sens - 1.2f) < 0.001f && !studioAi[0].Recoil
+            && studioAi[1].Drill == "counterstrafe" && studioAi[1].Recoil,
+            "task studio: a well-formed AI plan parses with its values preserved");
+        string studioBadDrill = JsonSerializer.Serialize(new
+        {
+            tasks = new[] { new { drill = "aimbot_simulator", minutes = 10f, sens = 1f, recoil = true, note = "" } },
+        });
+        string studioBadMinutes = JsonSerializer.Serialize(new
+        {
+            tasks = new[] { new { drill = "flick", minutes = 90f, sens = 1f, recoil = true, note = "" } },
+        });
+        string studioExtraField = "{\"tasks\":[{\"drill\":\"flick\",\"minutes\":10,\"sens\":1,\"recoil\":true,\"note\":\"\",\"cheat\":1}]}";
+        Check(!TaskIntent.TryParseAiTasks(studioBadDrill, studioDrills, out _, out _)
+            && !TaskIntent.TryParseAiTasks(studioBadMinutes, studioDrills, out _, out _)
+            && !TaskIntent.TryParseAiTasks(studioExtraField, studioDrills, out _, out _),
+            "task studio: AI plans with unknown drills, absurd minutes or extra fields are rejected");
+        string studioRequest = JsonSerializer.Serialize(TaskIntent.BuildAiRequest("10 min de flicks frenando", studioDrills));
+        Check(studioRequest.Contains(NimCoach.Model, StringComparison.Ordinal)
+            && studioRequest.Contains("json_schema", StringComparison.Ordinal)
+            && studioRequest.Contains("flicks frenando", StringComparison.Ordinal)
+            && !studioRequest.Contains("FrameSample", StringComparison.Ordinal)
+            && !studioRequest.Contains("FocusId", StringComparison.Ordinal),
+            "task studio: the AI request carries the player's words and the schema, without raw frames");
+
         var reactionRun = new RunTelemetry { Mode = "reaction", Duration = 1 };
         reactionRun.Events.Add(new TelemetryEvent(0.8f, "reaction", 420));
         reactionRun.Shots.Add(new ShotSample { T = 0.8f, Accurate = false, Speed = 2 });
