@@ -27,7 +27,7 @@ public partial class RevolvingDoor : Node3D
 
     /// <summary>Number of collision boxes <see cref="BuildBoxes"/> returns (fixed, so the collision grid never reallocates).</summary>
     public int BoxCount => Segments * 2;
-    const int Segments = 10;
+    const int Segments = 18;
 
     /// <summary>Starts the 180° turn. False when it is already turning.</summary>
     public bool Toggle()
@@ -62,7 +62,7 @@ public partial class RevolvingDoor : Node3D
         into.Clear();
         float step = Radius / Segments;
         float halfAlong = step * 0.5f + 0.02f;
-        float halfThick = 0.13f;
+        float halfThick = 0.12f;
         float cos = Mathf.Cos(Angle), sin = Mathf.Sin(Angle);
         for (int wing = 0; wing < 2; wing++)
         {

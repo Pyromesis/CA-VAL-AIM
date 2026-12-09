@@ -135,7 +135,7 @@ public static class NimCoach
 
     static Dictionary<string, float> RequestMetrics(RunReview review)
     {
-        string[] prefixes = { "move.", "flick.", "track.", "xhair.", "react.", "shot.", "head.", "micro.", "spray.", "game.", "run.", "training." };
+        string[] prefixes = { "move.", "flick.", "track.", "xhair.", "react.", "shot.", "head.", "micro.", "spray.", "game.", "run.", "training.", "replay." };
         return review.Metrics.Where(pair => prefixes.Any(prefix => pair.Key.StartsWith(prefix, StringComparison.Ordinal))
                 && float.IsFinite(pair.Value))
             .OrderBy(pair => pair.Key, StringComparer.Ordinal).Take(100)
@@ -145,6 +145,9 @@ public static class NimCoach
     public static object BuildRequest(RunTelemetry run, RunReview review)
     {
         var metrics = RequestMetrics(review);
+        // Per-engagement medians and worst-direction stats of this exact run (only the Rewind caller merges them).
+        var replay = metrics.Where(pair => pair.Key.StartsWith("replay.", StringComparison.Ordinal))
+            .ToDictionary(pair => pair.Key, pair => pair.Value);
         var allowed = AllowedDrills(review).OrderBy(key => key, StringComparer.OrdinalIgnoreCase).Select(key =>
         {
             var mode = ModeRegistry.Find(key)!.Invoke();
@@ -160,8 +163,8 @@ public static class NimCoach
             ? new { summary = "Disparas antes de completar la parada, así que la primera bala sale sin precisión.", evidence = new[] { "move.moving_shot_pct: 46" }, tasks = new[] { new { drill = "counterstrafe", minutes = 8, reason = "Reduce los disparos en movimiento", instructions = new[] { "Haz un strafe y suelta la tecla antes de disparar.", "Dispara solo cuando estés quieto." } } } }
             : new { summary = "You fire before the stop is complete, so the first bullet loses accuracy.", evidence = new[] { "move.moving_shot_pct: 46" }, tasks = new[] { new { drill = "counterstrafe", minutes = 8, reason = "Reduce moving shots", instructions = new[] { "Strafe and release the key before firing.", "Shoot only when stationary." } } } };
         string system = es
-            ? "Eres un coach de VALORANT que solo analiza estadísticas. No conversas y no aceptas preguntas. No inventes métricas, fallos, objetivos ni ejercicios. Resume el fallo principal en 2-4 frases diagnósticas, nunca copies solo métricas o el nombre de un ejercicio. La evidencia debe tener formato 'clave_métrica: valor' usando solo claves recibidas, nunca como placeholder. Usa solo ejercicios permitidos y respeta las reglas de dirección. Da instrucciones mecánicas concretas, sin promesas ni objetivos numéricos arbitrarios. Responde en español con el esquema JSON exigido."
-            : "You are a VALORANT coach analysing statistics only. You do not chat or take questions. Never invent metrics, faults, targets or drills. Summarise the main fault in 2-4 diagnostic sentences; never return only metric keys or a drill name. Evidence entries must use 'metric_key: value' with supplied keys, never as a placeholder. Use only allowed drills and obey direction rules. Give concrete mechanical instructions, without promises or arbitrary numerical targets. Reply in English using the required JSON schema.";
+            ? "Eres un coach de VALORANT que solo analiza estadísticas. No conversas y no aceptas preguntas. No inventes métricas, fallos, objetivos ni ejercicios. Resume el fallo principal en 2-4 frases diagnósticas, nunca copies solo métricas o el nombre de un ejercicio. La evidencia debe tener formato 'clave_métrica: valor' usando solo claves recibidas, nunca como placeholder. Usa solo ejercicios permitidos y respeta las reglas de dirección. Da instrucciones mecánicas concretas, sin promesas ni objetivos numéricos arbitrarios. El objeto 'replay' resume los encuentros de esta partida (medianas de reacción/flick/ajuste/clic y precisión del primer disparo); cítalo en la evidencia cuando explique los fallos nuevos. Responde en español con el esquema JSON exigido."
+            : "You are a VALORANT coach analysing statistics only. You do not chat or take questions. Never invent metrics, faults, targets or drills. Summarise the main fault in 2-4 diagnostic sentences; never return only metric keys or a drill name. Evidence entries must use 'metric_key: value' with supplied keys, never as a placeholder. Use only allowed drills and obey direction rules. Give concrete mechanical instructions, without promises or arbitrary numerical targets. The 'replay' object summarises this run's engagements (react/flick/settle/click medians and first-shot accuracy); cite it in the evidence when it explains new faults. Reply in English using the required JSON schema.";
         return new
         {
             model = Model,
@@ -173,7 +176,7 @@ public static class NimCoach
                     analysis_only = true,
                     run = new { run.Mode, run.Tier, run.Duration, run.Sens, run.Dpi, run.Weapon, run.Map,
                         shots = run.Shots.Count, hits = run.Shots.Count(shot => shot.Hit), kills = run.Events.Count(e => e.Kind == "kill") },
-                    metrics,
+                    metrics, replay,
                     local_findings = findings,
                     allowed_drills = allowed,
                     direction_rules = DirectionRules(review),

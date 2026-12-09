@@ -58,6 +58,11 @@ public partial class RewindScreen : CanvasLayer
     NimCoachResult? ai;
     string aiError = "";
     int aiReqId;
+    // Last drawn state: when the replay is paused and nothing on screen can change, skip the per-frame repaint.
+    float lastDrawT = -999f, lastDrawSpeed = -1f;
+    Vector2 lastDrawMouse = new(-1f, -1f), lastDrawSize = Vector2.Zero;
+    int lastDrawTab = -99, lastDrawZoom = -1, lastDrawMi = -99;
+    bool lastDrawLoading, lastDrawEye, lastDrawOver, lastDrawIns;
 
     public RewindScreen(RunTelemetry run, RunInsights? insights = null, string? focusCode = null)
     {
@@ -152,9 +157,23 @@ public partial class RewindScreen : CanvasLayer
         if (!Focused) mi = MomentAt(t);
         if (aiPending) aiSpinT += dt;
         Process3D(dt);
-        view.QueueRedraw();
-        if (eye.Visible) eye.QueueRedraw();
-        over.QueueRedraw();
+        // Repaint only when something visible can differ: playing, scrubbing, the AI state, the mouse, a tab /
+        // zoom / speed change, the 3D view coming up, or the insights arriving. Paused and idle costs nothing.
+        bool loading = Loading3D;
+        bool changed = t != lastDrawT || mouse != lastDrawMouse || tab != lastDrawTab || zoom != lastDrawZoom
+            || speed != lastDrawSpeed || mi != lastDrawMi || loading != lastDrawLoading
+            || eye.Visible != lastDrawEye || over.Visible != lastDrawOver || (ins != null) != lastDrawIns
+            || size != lastDrawSize;
+        if (playing || dragging || aiPending || loading || changed)
+        {
+            view.QueueRedraw();
+            if (eye.Visible) eye.QueueRedraw();
+            over.QueueRedraw();
+            lastDrawT = t; lastDrawMouse = mouse; lastDrawTab = tab; lastDrawZoom = zoom;
+            lastDrawSpeed = speed; lastDrawMi = mi; lastDrawLoading = loading;
+            lastDrawEye = eye.Visible; lastDrawOver = over.Visible; lastDrawIns = ins != null;
+            lastDrawSize = size;
+        }
     }
 
     public override void _Input(InputEvent e)
@@ -316,8 +335,19 @@ public partial class RewindScreen : CanvasLayer
             return;
         }
         var telemetry = run;
+        // Build the review and the request on the main thread (the post-run review does the same): telemetry
+        // analysis and mode creation are not guaranteed worker-safe. Only the network fetch runs in the background.
         Dictionary<string, float> metrics;
-        try { metrics = Coach.Summarize(telemetry); }
+        RunReview review;
+        object request;
+        try
+        {
+            metrics = Coach.Summarize(telemetry);
+            review = Coach.ReviewRun(telemetry, metrics, telemetry.Tier);
+            var ready = ins ?? RewindData.Ready(telemetry);
+            if (ready != null) MergeReplayMetrics(review.Metrics, ready);
+            request = NimCoach.BuildRequest(telemetry, review);
+        }
         catch (Exception e) { aiError = e.Message; return; }
         if (metrics.Count < 10)
         {
@@ -334,8 +364,7 @@ public partial class RewindScreen : CanvasLayer
             NimCoachResponse resp;
             try
             {
-                var review = Coach.ReviewRun(telemetry, metrics, telemetry.Tier);
-                var fetch = await NimCoach.FetchAsync(NimCoach.BuildRequest(telemetry, review), 25).ConfigureAwait(false);
+                var fetch = await NimCoach.FetchAsync(request, 25).ConfigureAwait(false);
                 resp = fetch.Error.Length > 0
                     ? new NimCoachResponse(null, fetch.Error, fetch.Seconds)
                     : NimCoach.ValidateResponse(fetch.Content, review, fetch.Seconds);
@@ -350,6 +379,48 @@ public partial class RewindScreen : CanvasLayer
                 view?.QueueRedraw();
             }).CallDeferred();
         });
+    }
+
+    /// <summary>Folds this run's engagement-level insights (the same numbers the charts show) into the measured
+    /// metrics under "replay.", so the AI can cite per-engagement faults the aggregate metrics blur out.</summary>
+    static void MergeReplayMetrics(Dictionary<string, float> metrics, RunInsights ins)
+    {
+        void Put(string key, float value) { if (float.IsFinite(value)) metrics[key] = value; }
+        Put("replay.shots", ins.Shots);
+        Put("replay.first_shots", ins.FirstShots);
+        Put("replay.first_acc", ins.FirstBulletAcc);
+        Put("replay.moving_pct", ins.MovingShotPct);
+        Put("replay.engagements", ins.Trials.Count);
+        if (ins.Trials.Count > 0) Put("replay.hit_share", (float)ins.Trials.Count(t => t.Hit) / ins.Trials.Count);
+        var tk = ins.Ttk;
+        if (tk.N > 0)
+        {
+            Put("replay.react_ms", tk.ReactMs);
+            Put("replay.flick_ms", tk.FlickMs);
+            Put("replay.settle_ms", tk.SettleMs);
+            Put("replay.click_ms", tk.ClickMs);
+            Put("replay.total_ms", tk.TotalMs);
+        }
+        int worst = -1;
+        float worstOff = 0.08f;
+        for (int s = 0; s < 8; s++)
+        {
+            float g = ins.SectorGain[s];
+            if (ins.SectorN[s] < 2 || !float.IsFinite(g)) continue;
+            if (MathF.Abs(g - 1f) > worstOff) { worstOff = MathF.Abs(g - 1f); worst = s; }
+        }
+        if (worst >= 0)
+        {
+            Put("replay.worst_gain", ins.SectorGain[worst]);
+            Put("replay.worst_sector", worst);
+        }
+        if (ins.Scatter.Count > 0)
+            Put("replay.scatter_centered", (float)ins.Scatter.Count(s => s.X * s.X + s.Y * s.Y <= 1f) / ins.Scatter.Count);
+        foreach (var code in new[] { "OVERFLICK", "UNDERFLICK", "SLOW_REACQ", "SLOW_MICRO", "PREMATURE", "MISS" })
+        {
+            int n = ins.Moments.Count(m => m.Code == code);
+            if (n > 0) metrics["replay.moments_" + code.ToLowerInvariant()] = n;
+        }
     }
 
     // ---- tabs: 0 shots, 1 time to hit, 2 flick directions, 3 AI review (always available) ----

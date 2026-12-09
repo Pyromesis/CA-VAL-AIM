@@ -111,6 +111,31 @@ sealed class WorldBuilder
         var mn = b.Min; var mx = b.Max;
         if (baseH > 0) Band(th.Base, b, mn.Y, mn.Y + baseH, 0.025f, Faces.Sides | Faces.PosY);
         if (capH > 0) Band(th.Cap, b, mx.Y - capH, mx.Y, 0.045f, Faces.All);
+        if (decorate && h >= 3.4f)
+        {
+            // Panel seams + a belt line at standing height: tall blockout walls stop reading as one flat slab.
+            // Relief stays within the wall's own faces (≤ 1.4 cm proud), so gameplay collision is untouched.
+            if (h >= 5.5f) Band(M(th.Trim), b, mn.Y + 2.65f, mn.Y + 2.79f, 0.022f, Faces.Sides);
+            float sy0 = mn.Y + baseH + 0.05f, sy1 = mx.Y - capH - 0.05f, my = mn.Y + 1.0f;
+            if (sy1 > sy0 + 0.2f)
+            {
+                var seam = M(th.Base);
+                for (float z = mn.Z + 1.4f; z < mx.Z - 0.7f; z += 1.4f)
+                {
+                    if (Open(new Vector3(mn.X - 0.35f, my, z)))
+                        batch.Box(seam, new Vector3(mn.X - 0.014f, sy0, z - 0.024f), new Vector3(mn.X + 0.008f, sy1, z + 0.024f), Faces.Sides, shadow: false, grime: false);
+                    if (Open(new Vector3(mx.X + 0.35f, my, z)))
+                        batch.Box(seam, new Vector3(mx.X - 0.008f, sy0, z - 0.024f), new Vector3(mx.X + 0.014f, sy1, z + 0.024f), Faces.Sides, shadow: false, grime: false);
+                }
+                for (float x = mn.X + 1.4f; x < mx.X - 0.7f; x += 1.4f)
+                {
+                    if (Open(new Vector3(x, my, mn.Z - 0.35f)))
+                        batch.Box(seam, new Vector3(x - 0.024f, sy0, mn.Z - 0.014f), new Vector3(x + 0.024f, sy1, mn.Z + 0.008f), Faces.Sides, shadow: false, grime: false);
+                    if (Open(new Vector3(x, my, mx.Z + 0.35f)))
+                        batch.Box(seam, new Vector3(x - 0.024f, sy0, mx.Z - 0.008f), new Vector3(x + 0.024f, sy1, mx.Z + 0.014f), Faces.Sides, shadow: false, grime: false);
+                }
+            }
+        }
         if (!decorate || !tall) return;
 
         switch (th.Style)
@@ -137,12 +162,12 @@ sealed class WorldBuilder
 
     public void Elevated(Box b) => batch.Box(M(th.Elevated), b, Faces.All);
 
-    /// <summary>Crate: inset body + edge frame, all inside the collision box.</summary>
+    /// <summary>Crate: body nearly flush with the collision box (6 mm) + edge frame, so the side you lean on is the side you see.</summary>
     public void Crate(Box b, Surface body, Surface frame)
     {
         var s = b.Size;
         float t = Mathf.Clamp(Mathf.Min(s.X, Mathf.Min(s.Y, s.Z)) * 0.07f, 0.05f, 0.11f);
-        float ins = Mathf.Min(0.03f, t * 0.4f);
+        float ins = Mathf.Min(0.006f, t * 0.4f);
         var keep = Grounded(b) ? Faces.All & ~Faces.NegY : Faces.All;
         var col = Jitter(0.06f);
         var mn = b.Min; var mx = b.Max;

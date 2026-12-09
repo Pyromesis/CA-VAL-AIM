@@ -451,14 +451,25 @@ public partial class Sfx : Node
         if (recorded.ContainsKey(name)) return;
         var f = make();
         int n = (int)(seconds * SR);
-        var data = new byte[n * 2];
+        // Two passes: render, measure the true peak, then scale hot recipes (bolt, steps, wind cues) under
+        // -1 dBFS instead of hard-clipping them at int16 — same sounds, no crunchy distortion.
+        var samples = new float[n];
+        float peak = 0f;
         for (int i = 0; i < n; i++)
         {
             float t = i / SR;
             float fade = Math.Min(1f, (n - i) / 300f);
             float x = f(t);
             if (float.IsNaN(x)) x = 0;
-            short v = (short)(Math.Clamp(x * fade, -1f, 1f) * short.MaxValue);
+            x *= fade;
+            samples[i] = x;
+            peak = Math.Max(peak, Math.Abs(x));
+        }
+        float scale = peak > 0.89f ? 0.89f / peak : 1f;
+        var data = new byte[n * 2];
+        for (int i = 0; i < n; i++)
+        {
+            short v = (short)(Math.Clamp(samples[i] * scale, -1f, 1f) * short.MaxValue);
             data[2 * i] = (byte)(v & 0xff);
             data[2 * i + 1] = (byte)((v >> 8) & 0xff);
         }
