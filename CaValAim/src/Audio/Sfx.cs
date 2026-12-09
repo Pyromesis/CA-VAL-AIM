@@ -90,6 +90,7 @@ public partial class Sfx : Node
         {
             CeilingDb = -1.5f,
         });
+        if (Core.CmdLine.Dev) GD.Print("[audio] Game bus ready: compressor (-16 dB, 3:1) + hard limiter (ceiling -1.5 dB)");
     }
 
     /// <summary>CC0 recordings and separately attributed original flash events. See CREDITS.md.</summary>
