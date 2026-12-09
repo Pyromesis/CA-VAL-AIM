@@ -278,10 +278,12 @@ static class GameplayChecks
         RealFloor(Maps.MapSpots.Fracture, Maps.MapSpots.Fracture.StartFeet, .05f);
         RealFloor(Maps.MapSpots.Fracture, new Vector3(-21.7f, .9f, -4.2f), .9f);
         RealFloor(Maps.MapSpots.Lotus, new Vector3(-18.9f, 0, 1.05f), 0f);
-        Check(Collision.Blocked(new Vector3(9.783f, 3.027f, 5.864f), new Vector3(10.483f, 3.027f, 5.864f), Maps.MapSpots.Lotus.Solid),
-            "maps: lotus visible plaster wall remains solid");
-        Check(Collision.Blocked(new Vector3(62.318f, .302f, 40.995f), new Vector3(62.318f, .302f, 40.295f), Maps.MapSpots.Corrode.Solid),
-            "maps: corrode visible DoubleAFrame door frame remains solid");
+        if (World.MapAssets.Find(Maps.MapSpots.Lotus.RealMapFolder + "/collision.json") != null)
+            Check(Collision.Blocked(new Vector3(9.783f, 3.027f, 5.864f), new Vector3(10.483f, 3.027f, 5.864f), Maps.MapSpots.Lotus.Solid),
+                "maps: lotus visible plaster wall remains solid");
+        if (World.MapAssets.Find(Maps.MapSpots.Corrode.RealMapFolder + "/collision.json") != null)
+            Check(Collision.Blocked(new Vector3(62.318f, .302f, 40.995f), new Vector3(62.318f, .302f, 40.295f), Maps.MapSpots.Corrode.Solid),
+                "maps: corrode visible DoubleAFrame door frame remains solid");
         if (World.MapAssets.Find("maps/abyss/collision.json") != null)
             Check(Collision.Ground(new Vector3(42.25f, 2.15f, 13), Maps.MapSpots.Abyss.Solid) < 2.0f,
                 "maps: abyss tree canopy does not lift the player to 2.50 m");

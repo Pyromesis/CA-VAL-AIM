@@ -84,6 +84,22 @@ jobs:
       - name: Import assets
         run: '& $env:GODOT --headless --path CaValAim --import'
 
+      # The self-tests exercise the extracted maps (collision solidity, previews on real geometry). They are
+      # git-ignored, so fetch the published set - the same archive the release workflow unpacks - or those
+      # checks silently run against the neutral-floor fallback and fail (or skip) for the wrong reason.
+      - name: Get the extracted map set
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          gh release download v2.17.0 --pattern maps.zip --dir . --repo ${{ github.repository }}
+          if ($LASTEXITCODE -ne 0 -or -not (Test-Path maps.zip)) { throw 'Could not download maps.zip.' }
+          New-Item -ItemType Directory -Force dist-maps | Out-Null
+          & tar.exe -xf maps.zip -C dist-maps
+          if ($LASTEXITCODE -ne 0) { throw 'Could not extract maps.zip.' }
+          Remove-Item maps.zip -Force
+
       # Coach, movement/synthetic-collision and locale tests, plus a 5 s simulated-player run of every timed drill.
       # All runs use --dev with a throw-away data folder: nothing is read from or written to a real profile.
       - name: Self-tests
