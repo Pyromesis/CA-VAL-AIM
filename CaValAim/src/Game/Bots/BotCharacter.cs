@@ -141,10 +141,13 @@ public partial class BotCharacter : Node3D
 
     public static BotCharacter Create(Color enemy, bool outlines, int variant = -1)
     {
+        var sw = Main.I is { Dev: true } ? System.Diagnostics.Stopwatch.StartNew() : null;
         var b = new BotCharacter { enemy = enemy, outlines = outlines, variant = variant >= 0 ? variant : Random.Shared.Next(BotAssets.Variants.Length) };
         b.Name = "Bot";
         b.ProcessPriority = 100; // after GameSession / mode updates, so the pose matches this frame's Feet/Velocity
         b.Build();
+        if (sw != null && sw.ElapsedMilliseconds > 15)
+            GD.Print($"[botspawn] t={Time.GetTicksMsec() / 1000f:0.0}s Create v{b.variant} took {sw.ElapsedMilliseconds} ms");
         return b;
     }
 
