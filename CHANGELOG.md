@@ -2,6 +2,29 @@
 
 ## [Unreleased]
 
+## [2.19.0] - 2026-12-09
+
+### Added
+
+- **Task Studio** (menu: TASK STUDIO): build your own practice session task by task — the full drill library grouped by category with search, per-task minutes (1–60), sensitivity multiplier and camera climb (coach default / on / off), reorder and remove, then save as a playlist or start it right away. The optional panel turns a sentence into tasks ("10 min flicks, 5 counterstrafe, sens ×1.2") through your configured AI provider (strictly validated against the local drill registry) or, with no provider, through a built-in local parser. Nothing leaves the PC until you press a button.
+
+### Changed
+
+- **Map collision regenerated at 0.35 m voxels** for all 13 maps: the shipped files were a strict subset of a fresh regeneration (missing collision in places, 0 stale cells), and the finer grid cuts solid over-approximation by ~20% in drill areas — diagonal walls and window edges now hug the visible art closer, with no measured frame cost.
+- **Bot skeleton culling**: bots outside the camera frustum no longer advance their animation/skeleton every frame (distant visible bots advance at 30 Hz). Deathmatch process time roughly halved in profiling (~15 ms → ~10 ms median).
+- All bot variants prewarm during the countdown.
+
+### Fixed
+
+- **Blockout crates** no longer sit up to 3 cm inside their collision box (now 6 mm), so leaning on a crate side no longer feels like an invisible edge.
+- **Lotus revolving door** collision uses finer segments, protruding less past the visible disc while turning.
+
+### Verified
+
+- Full self-test: **698 Coach cases, local-AI fixtures, drill previews, reaction games**, routines, movement, cultures, sensitivity and input checks.
+- Collision audits: shipped-vs-regenerated diff (0 stale cells on all 13 maps), reachability unchanged at 0 failures, and a sight-line audit proving every blocked authored line hits real art.
+- Task Studio exercised end to end, including one live provider round-trip that validated and appended its tasks.
+
 ## [2.18.0] - 2026-12-07
 
 ### Added

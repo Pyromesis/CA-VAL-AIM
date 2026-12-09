@@ -2,6 +2,29 @@
 
 ## [Unreleased]
 
+## [2.19.0] - 2026-12-09
+
+### Añadido
+
+- **Estudio de tareas** (menú: CREAR TAREAS): crea tu propia sesión tarea a tarea — la biblioteca completa de ejercicios por categorías con buscador, minutos (1–60), multiplicador de sensibilidad y subida de cámara (coach / activada / desactivada) por tarea, reordenar y quitar, y guardar como serie o empezar al instante. El panel opcional convierte una frase en tareas («10 min de flicks, 5 de counterstrafe, sens ×1.2») con tu proveedor de IA configurado (validación estricta contra el registro local de ejercicios) o, sin proveedor, con un parser local integrado. Nada sale del PC hasta que pulsas un botón.
+
+### Cambiado
+
+- **Colisión de mapas regenerada a vóxeles de 0,35 m** en los 13 mapas: los ficheros publicados eran un subconjunto estricto de una regeneración nueva (faltaba colisión en zonas, 0 celdas obsoletas), y la rejilla más fina recorta ~20 % la sobre-aproximación sólida en las zonas de drill — las paredes diagonales y los bordes de ventana abrazan mejor el arte visible, sin coste medible por frame.
+- **Recorte de esqueletos de bots**: los bots fuera del frustum de la cámara ya no avanzan su animación cada frame (los visibles lejanos avanzan a 30 Hz). El tiempo de proceso en deathmatch bajó aproximadamente a la mitad en las mediciones (~15 ms → ~10 ms de mediana).
+- Las 4 variantes de bot se precalientan durante la cuenta atrás.
+
+### Corregido
+
+- Los crates del blockout ya no quedan hasta 3 cm dentro de su caja de colisión (ahora 6 mm): apoyarse en un crate ya no se siente como un borde invisible.
+- La colisión de la puerta giratoria de Lotus usa segmentos más finos y sobresale menos del disco visible al girar.
+
+### Verificado
+
+- Self-test completo: **698 casos del coach, fixtures de IA local, previews de ejercicios, reaction games**, rutinas, movimiento, culturas, sensibilidad y controles.
+- Auditorías de colisión: diferencia publicado-vs-regenerado (0 celdas obsoletas en los 13 mapas), alcanzabilidad sin cambios con 0 fallos, y una auditoría de líneas de visión que prueba que todo bloqueo impacta arte real.
+- Estudio de tareas ejercitado de extremo a extremo, incluida una ronda real con tu proveedor que validó y añadió sus tareas.
+
 ## [2.18.0] - 2026-12-07
 
 ### Añadido
