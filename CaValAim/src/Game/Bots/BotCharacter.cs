@@ -127,10 +127,10 @@ public partial class BotCharacter : Node3D
 
     static readonly StringName FlashParam = "hl_flash", FadeParam = "hl_fade", SeedParam = "seed";
 
-    /// <summary>Load + calibrate one male and one female rig during the countdown so the first real spawn doesn't hitch.</summary>
+    /// <summary>Load + calibrate every variant during the countdown so the first real spawn of any skin doesn't hitch.</summary>
     public static void Prewarm(Node3D parent, Color enemy, bool outlines, Vector3 hidden)
     {
-        foreach (int v in new[] { 0, 2 })
+        foreach (int v in Enumerable.Range(0, BotAssets.Variants.Length))
         {
             var b = Create(enemy, outlines, v);
             parent.AddChild(b);

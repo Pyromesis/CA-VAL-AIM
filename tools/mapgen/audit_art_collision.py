@@ -7,8 +7,10 @@ collidable (or that moved), which the player feels as an invisible wall. Cells o
 generation are the opposite: visible art you can walk through. Both are reported as connected
 components (in world metres) so a real offender can be cut or restored by hand.
 
-    python audit_art_collision.py [map_key] [maps_dir]
+    python audit_art_collision.py [map_key] [maps_dir] [cell]
 
+`cell` is the regeneration voxel size in metres (default 0.35, the current ship size; the occupancy
+sampling grid uses the same cell so box alignment matches and the diff has no sampling aliasing).
 Exit code 0 always (this is a report); inspect the components before touching collision.
 """
 
@@ -21,7 +23,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import gen_collision  # noqa: E402
 
-CELL = 0.5
+CELL = 0.35
 
 
 def occupancy(boxes):
@@ -151,17 +153,22 @@ def drill_bounds(key, pad=8.0):
 
 
 def main():
+    global CELL
     key = sys.argv[1] if len(sys.argv) > 1 else "ascent"
     base = (
         sys.argv[2]
         if len(sys.argv) > 2
         else os.path.join(HERE, "..", "..", "dist-maps", "maps")
     )
+    if len(sys.argv) > 3:
+        CELL = float(sys.argv[3])
     folder = os.path.join(base, key)
     shipped_path = os.path.join(folder, "collision.json")
     shipped = json.load(open(shipped_path))["boxes"]
-    print(f"[{key}] shipped={len(shipped)} boxes; regenerating from art...")
-    fresh, tris = gen_collision.generate(folder)
+    print(
+        f"[{key}] shipped={len(shipped)} boxes; regenerating from art (cell={CELL})..."
+    )
+    fresh, tris = gen_collision.generate(folder, cell=CELL)
     print(f"[{key}] fresh={len(fresh)} boxes from {tris} tris")
     a = occupancy(shipped)
     b = occupancy(fresh)
