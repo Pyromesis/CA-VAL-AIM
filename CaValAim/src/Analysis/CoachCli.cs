@@ -681,6 +681,12 @@ public static class CoachCli
         Check("persistent sensitivity resumes the search only at the same baseline and DPI",
             saved.Matches(.3f, 800) && !saved.Matches(.3f, 1600) && !saved.Matches(.31f, 800)
             && new LiveSensitivity(saved.Baseline, 0, saved.Candidate).Candidate == .32f);
+        var primSearch = new LiveSensitivity(.30f, 0);
+        Check("live sensitivity lowers after corrected overshoots (primary evidence)",
+            primSearch.TryAdjust(new(1, 9, 15, 13, 1, 1, 6, 1), 9) && primSearch.Candidate < primSearch.Baseline);
+        var primMixed = new LiveSensitivity(.30f, 0);
+        Check("live sensitivity ignores mixed primaries",
+            !primMixed.TryAdjust(new(1, 9, 15, 13, 1, 1, 3, 3), 9));
     }
 
     static void TrainingFeedbackCases()

@@ -1410,12 +1410,15 @@ public partial class GameSession : Node3D, IGame
         Live ??= new Analysis.LiveCoach(Telemetry, Mode.Key, Mode.Movement)
         { CoachTipsEnabled = GuidedPractice || Main.I.Settings.LiveCoach };
         SensSearch = new Analysis.LiveSensitivity(baseline, Now, resume);
+        // While the search is active the session always runs on the search's own candidate - never on the
+        // Valorant/category fallback. The candidate starts at the resumed value (or the baseline, whose
+        // anchor the search then modifies from there).
         if (Now == 0)
         {
-            TrialSens = resume;
+            TrialSens = SensSearch.Candidate;
             Telemetry.Sens = lastRecordedSens = CurrentSens;
         }
-        else ChangeTrialSensitivity(resume);
+        else ChangeTrialSensitivity(SensSearch.Candidate);
         Event("live_sens_start", baseline, CurrentSens);
     }
 
