@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+## [2.20.0] - 2026-12-10
+
+### Cambiado
+
+- Los bots a más de 25 m ahora avanzan su esqueleto a 30 Hz en vez de a partir de 45 m (los que están fuera de pantalla ya se saltaban): el tiempo de proceso en deathmatch baja un poco más en escenas densas, sin cambio visible.
+
+### Corregido
+
+- **La búsqueda de sensibilidad ahora sí busca.** Dos defectos la mantenían en la sensibilidad de Valorant: al activar el buscador, la sensibilidad en vivo seguía en el fallback de Valorant/categoría hasta el primer ajuste (ahora corre siempre sobre la candidata de la búsqueda mientras está activo), y la evidencia solo contaba primeros tiros fallados — sobrepasar el flick y corregir acertando no generaba evidencia alguna. Ahora también cuentan los primarios que terminan pasado/corto, así que un sobrepaso corregido y consistente sí mueve la sensibilidad (verificado en headless: gridshot sobrepasando 0,25 → 0,22 de suelo, el undershoot la sube, y con el buscador desactivado no se toca).
+
 ## [2.19.0] - 2026-12-09
 
 ### Añadido

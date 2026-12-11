@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+## [2.20.0] - 2026-12-10
+
+### Changed
+
+- Bots beyond 25 m now advance their skeleton at 30 Hz instead of 45 m (off-screen bots already skip it): deathmatch process time drops a bit more in dense scenes, with no visible change.
+
+### Fixed
+
+- **Sensitivity search actually searches now.** Two defects kept it on the Valorant sensitivity: starting the finder left the live sensitivity on the Valorant/category fallback until the first adjustment (it now always runs on the search's own candidate while active), and the evidence only counted first-shot misses — overshooting the flick and correcting onto the target hit every shot and produced no evidence at all. Primaries ending past/short now count too, so a consistently corrected overshoot still walks the sensitivity down (verified headless: gridshot overshoot 0.25 → 0.22 bound, undershoot raises it, finder off leaves it untouched).
+
 ## [2.19.0] - 2026-12-09
 
 ### Added
