@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+## [2.21.1] - 2026-12-11
+
+### Changed
+
+- **Games selector is now two big buttons** (the active game is a solid accent pill, the other a hairline box) instead of dim text that was almost invisible, and unselected options in every segmented selector (tiers, deathmatch…) are brighter.
+
+### Fixed
+
+- **Menu stutter (tirones)**: the process now requests 1 ms timer resolution so the menu's 60 FPS cap is paced precisely instead of juddering on the default 15.6 ms Windows timer; the menu's drill-mode list is built once and cached instead of instantiating ~365 modes on every visit; and the library entrance animation only animates the first rows on screen instead of ~430 at once.
+
 ## [2.21.0] - 2026-12-11
 
 ### Added

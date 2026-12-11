@@ -410,7 +410,7 @@ public partial class MSegment : Control
             if (r <= 0) continue;
             float x = OptionX(i), rise = (1 - r) * 8 * k;
             bool sel = i == Selected;
-            var col = sel ? UiTheme.Text : UiTheme.Faint.Lerp(UiTheme.TextSoft, hover.Length > i ? hover[i] : 0);
+            var col = sel ? UiTheme.Text : UiTheme.TextSoft.Lerp(UiTheme.Text, hover.Length > i ? hover[i] : 0);
             if (RawLabels)
                 DrawString(UiTheme.HudWide, new Vector2(x, Gfx.Mid(cy, fs) + rise), Options[i], HorizontalAlignment.Left, -1, fs, Mn.A(col, r));
             else

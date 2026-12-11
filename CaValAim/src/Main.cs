@@ -97,6 +97,13 @@ public partial class Main : Node
         // background work (indexers, browsers) without starving the MMCSS-boosted audio thread.
         try { System.Diagnostics.Process.GetCurrentProcess().PriorityClass = System.Diagnostics.ProcessPriorityClass.AboveNormal; }
         catch { /* priority is best-effort */ }
+        // 1 ms timer resolution for this process: Engine.MaxFps pacing (menus at 60, imported caps in drills)
+        // sleeps via the OS timer; at the default 15.6 ms granularity that pacing judders (visible tirones
+        // in menus). Per-process since Windows 10 2004, so it cannot disturb other apps.
+        if (OperatingSystem.IsWindows())
+        {
+            try { _ = timeBeginPeriod(1); } catch { /* timer resolution is best-effort */ }
+        }
         Reimport();
         Sfx.Volume = Settings.Volume;
         AddChild(new Sfx { Name = "Sfx" });
@@ -553,6 +560,9 @@ public partial class Main : Node
     /// <summary>Frame cap while the window is not focused.</summary>
     const int BackgroundFps = 12;
     bool appFocused = true;
+
+    [System.Runtime.InteropServices.DllImport("winmm.dll")]
+    static extern uint timeBeginPeriod(uint uMilliseconds);
 
     public void ApplyFps()
     {

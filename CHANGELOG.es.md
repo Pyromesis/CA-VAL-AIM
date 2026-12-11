@@ -2,6 +2,16 @@
 
 ## [Sin publicar]
 
+## [2.21.1] - 2026-12-11
+
+### Cambiado
+
+- **El selector de juegos ahora son dos botones grandes** (el juego activo es una píldora sólida de acento y el otro una caja con borde) en vez de texto tenue casi invisible, y las opciones no seleccionadas en todos los selectores segmentados (niveles, deathmatch…) son más claras.
+
+### Corregido
+
+- **Tirones en los menús**: el proceso ahora pide resolución de timer de 1 ms para que el tope de 60 FPS del menú se marque con precisión en vez de judder con el timer de Windows por defecto (15,6 ms); la lista de modos del menú se construye una vez y se cachea en vez de instanciar ~365 modos en cada visita; y la animación de entrada de la biblioteca solo anima las primeras filas visibles en vez de ~430 a la vez.
+
 ## [2.21.0] - 2026-12-11
 
 ### Añadido

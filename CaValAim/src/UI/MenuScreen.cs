@@ -19,9 +19,13 @@ public partial class MenuScreen : ScreenBase
     /// <summary>The generic aim-only mode ("other games" in the menu's Games selector).</summary>
     static bool AimOnlyNow => Main.I?.AimOnly == true;
 
+    // Instantiating every mode factory on each menu visit hitched every return to the menu; instances are
+    // read-only library metadata (the factories themselves stay shared), so build the full list once.
+    static readonly List<(Func<TrainingMode> Make, TrainingMode Info)> SharedModes =
+        ModeRegistry.All.Select(f => (Make: f, Info: f())).Where(m => m.Info.Category != AgentsCategory).ToList();
+
     readonly List<(Func<TrainingMode> Make, TrainingMode Info)> modes =
-        ModeRegistry.All.Select(f => (Make: f, Info: f()))
-            .Where(m => m.Info.Category != AgentsCategory && (!AimOnlyNow || TrainingCatalog.IsAimOnly(m.Info))).ToList();
+        SharedModes.Where(m => !AimOnlyNow || TrainingCatalog.IsAimOnly(m.Info)).ToList();
     readonly List<(MDrillRow Row, TrainingMode Info, string Category, string Section, string Description, string SearchText)> rows = new();
     readonly Dictionary<(string Mode, int Tier), int> bests = new();
     readonly HashSet<string> playedModes = new();
@@ -271,26 +275,32 @@ public partial class MenuScreen : ScreenBase
 
         // Games selector: VALORANT shows the full library; OTHER GAMES hides everything Valorant-specific
         // (tactical/movement/utility/agent content, maps, deathmatch) and lists only generic aim drills.
+        // Big buttons on purpose: the active game is a solid accent pill, the other a hairline box.
         left.AddChild(Caption(L("GAMES", "JUEGOS"), 0.2f));
-        var games = new MSegment
+        var gamesRow = HBox(10 * k);
+        void GameButton(string label, string gameId, bool selected, string tip)
         {
-            K = k, Px = 12.5f, Gap = 22, Delay = 0.22f, RawLabels = true,
-            Options = new[] { "VALORANT", L("OTHER GAMES", "OTROS JUEGOS") },
-            Tips = new[]
+            var b = new VButton
             {
-                L("Full library: aim, Valorant execution, agents and deathmatch", "Biblioteca completa: aim, ejecución en Valorant, agentes y deathmatch"),
-                L("Generic aim only: flicking, tracking, micro and reflex — no VALORANT content, no movement drills",
-                    "Solo aim genérico: flicks, tracking, micro y reflejos, sin contenido de VALORANT ni ejercicios de movimiento"),
-            },
-            Selected = AimOnlyNow ? 1 : 0,
-        };
-        games.Changed = i =>
-        {
-            Main.I.Settings.TrainingGame = i == 0 ? "valorant" : "other";
-            Main.I.Settings.Save();
-            Main.I.ShowMenu();
-        };
-        left.AddChild(games);
+                Kind = selected ? VButton.Look.Primary : VButton.Look.Secondary,
+                K = k, Label = label, FontPx = 15,
+                CustomMinimumSize = new Vector2(176 * k, 48 * k),
+                SizeFlagsVertical = SizeFlags.ShrinkCenter, TooltipText = tip,
+            };
+            b.Pressed += () =>
+            {
+                Main.I.Settings.TrainingGame = gameId;
+                Main.I.Settings.Save();
+                Main.I.ShowMenu();
+            };
+            gamesRow.AddChild(b);
+        }
+        GameButton("VALORANT", "valorant", !AimOnlyNow,
+            L("Full library: aim, Valorant execution, agents and deathmatch", "Biblioteca completa: aim, ejecución en Valorant, agentes y deathmatch"));
+        GameButton(L("OTHER GAMES", "OTROS JUEGOS"), "other", AimOnlyNow,
+            L("Generic aim only: flicking, tracking, micro and reflex — no VALORANT content, no movement drills",
+                "Solo aim genérico: flicks, tracking, micro y reflejos, sin contenido de VALORANT ni ejercicios de movimiento"));
+        left.AddChild(gamesRow);
         left.AddChild(Spacer(0, 4 * k));
 
         left.AddChild(Spacer(0, 14 * k));
@@ -464,7 +474,9 @@ public partial class MenuScreen : ScreenBase
             if (item.Row.Meta != meta) { item.Row.Meta = meta; item.Row.QueueRedraw(); }
             item.Row.Visible = (catFilter == "ALL" || item.Category == catFilter) && terms.All(item.SearchText.Contains);
             if (!item.Row.Visible) continue;
-            if (build) item.Row.Delay = delay + Math.Min(0.42f, shown * 0.018f);
+            // Entrance stagger only for the first rows on screen: animating ~430 rows on open is a visible
+            // hitch (tirones) in the first second. Later rows appear instantly (negative delay = already revealed).
+            if (build) item.Row.Delay = shown > 48 ? -1f : delay + Math.Min(0.42f, shown * 0.018f);
             shown++;
         }
         if (noResults != null) noResults.Visible = shown == 0;
