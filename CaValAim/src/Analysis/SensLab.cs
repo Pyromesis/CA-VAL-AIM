@@ -83,7 +83,10 @@ public static class SensLab
         float on = Get(m, "track.ontarget");
         float corr = Get(m, "flick.nc");
         float conf = Confidence(flicks, secs);
-        var verdict = Enough(flicks, totalOff, secs) ? Classify(over, under, totalOff, flicks, jitter, on, secs, refTier) : SensVerdict.NoData;
+        // Mean signed landing error in target radii (magnitude evidence the over/under counts miss).
+        float biasDen = Get(m, "sens.n") + Get(m, "flick.n_still");
+        float biasR = biasDen > 0 ? (Get(m, "sens.bias_r") * Get(m, "sens.n") + Get(m, "flick.bias_r") * Get(m, "flick.n_still")) / biasDen : float.NaN;
+        var verdict = Enough(flicks, totalOff, secs) ? Classify(over, under, totalOff, flicks, jitter, on, secs, refTier, biasR) : SensVerdict.NoData;
         float delta = SensAdvisor.Step(m, refTier).Delta;
         return new SensFeedback(flicks, totalOff, secs, over, under,
             Mean(m, "flick.mean_overshoot_pct", "flick.n_over", "sens.over_pct", controlledOver),
@@ -142,7 +145,7 @@ public static class SensLab
     static float Confidence(int flicks, float secs) => Math.Min(1f, Math.Max(flicks / 40f, secs / 60f));
     static bool Enough(int flicks, int off, float secs) => flicks >= 14 || off >= 8 || secs >= 22f;
 
-    static SensVerdict Classify(float over, float under, int off, int flicks, float jitter, float on, float secs, float refTier)
+    static SensVerdict Classify(float over, float under, int off, int flicks, float jitter, float on, float secs, float refTier, float biasR = float.NaN)
     {
         bool hasFlick = off >= 6 || flicks >= 10;
         bool hasTrack = secs >= 8;
@@ -152,6 +155,13 @@ public static class SensLab
         float bandJ = Bench.ValueAt(refTier, Bench.Jitter);
         if (hasTrack && jitter > bandJ * 1.35f) return SensVerdict.Shaky;
         if (hasTrack && on < Bench.ValueAt(refTier, Bench.TrackOnPct) * 0.8f) return SensVerdict.Tracking;
+
+        // A strong average landing bias decides the verdict even when the over/under counts split evenly.
+        if (hasFlick && !float.IsNaN(biasR))
+        {
+            if (biasR >= 0.35f) return SensVerdict.Overshoot;
+            if (biasR <= -0.35f) return SensVerdict.Undershoot;
+        }
 
         if (hasFlick && off >= 6 && off >= flicks * 0.20f)
         {

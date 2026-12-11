@@ -65,8 +65,11 @@ public partial class AiCoachScreen : ScreenBase
 
     bool Current => result != null && profile != null && resultSignature == Signature(profile);
 
+    protected override bool AnimatedBackdrop => false;
+
     protected override void Build()
     {
+        AddChild(new MinimalBackdrop());
         builtRevision = stateRevision;
         float k = K;
         spinner = null;
@@ -117,17 +120,9 @@ public partial class AiCoachScreen : ScreenBase
             "ANÁLISIS AGREGADO · TAREAS · PLAYLIST CON MINUTOS · SENSIBILIDAD"));
         title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         head.AddChild(title);
-        var coach = Btn("COACH", VButton.Look.Select, Main.I.ShowProfile, 118, 46, 14);
-        coach.Selected = false;
-        coach.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        head.AddChild(coach);
-        var ai = Btn("AI", VButton.Look.Select, () => { }, 76, 46, 14);
-        ai.Selected = true;
-        ai.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        head.AddChild(ai);
-        var back = Btn("BACK", VButton.Look.Primary, Main.I.ShowMenu, 132, 46, 17);
-        back.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        head.AddChild(back);
+        head.AddChild(HeadLink("COACH →", Main.I.ShowProfile));
+        head.AddChild(HeadLink("AI", () => { }, active: true));
+        head.AddChild(BackLink(Main.I.ShowMenu));
         return head;
     }
 

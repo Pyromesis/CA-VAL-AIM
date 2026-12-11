@@ -62,8 +62,11 @@ public partial class TaskStudioScreen : ScreenBase
 
     static string Lbl2(string en, string es) => Loc.Spanish ? es : en;
 
+    protected override bool AnimatedBackdrop => false;
+
     protected override void Build()
     {
+        AddChild(new MinimalBackdrop());
         builtRevision = stateRevision;
         spinner = null;
         nameBox = searchBox = promptBox = null;
@@ -97,13 +100,11 @@ public partial class TaskStudioScreen : ScreenBase
     {
         float k = K;
         var head = HBox(12 * k);
-        head.AddChild(Heading("TASK STUDIO", L("BUILD YOUR OWN SESSION · DRILL BY DRILL", "CREA TU SESIÓN · EJERCICIO A EJERCICIO")));
-        var list = Btn(L("PLAYLISTS", "LISTAS"), VButton.Look.Select, Main.I.ShowPlaylists, 150, 46, 14);
-        list.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        head.AddChild(list);
-        var back = Btn("BACK", VButton.Look.Primary, Main.I.ShowMenu, 132, 46, 17);
-        back.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        head.AddChild(back);
+        var title = Heading("TASK STUDIO", L("BUILD YOUR OWN SESSION · DRILL BY DRILL", "CREA TU SESIÓN · EJERCICIO A EJERCICIO"));
+        title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+        head.AddChild(title);
+        head.AddChild(HeadLink(L("LISTAS →", "PLAYLISTS →"), Main.I.ShowPlaylists));
+        head.AddChild(BackLink(Main.I.ShowMenu));
         return head;
     }
 

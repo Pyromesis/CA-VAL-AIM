@@ -32,7 +32,7 @@ static class RunAnalysis
 
     public static Dictionary<string, float> Run(RunTelemetry t)
     {
-        var m = new Dictionary<string, float> { ["analysis.version"] = 3, ["context.dpi"] = t.Dpi, ["context.weapon"] = StableWeapon(t.Weapon) };
+        var m = new Dictionary<string, float> { ["analysis.version"] = 4, ["context.dpi"] = t.Dpi, ["context.weapon"] = StableWeapon(t.Weapon) };
         if (Base(t.Mode) == "reactgame") return ReactionGameCoach.Measure(t);
         if (t.Shots.Count > 0)
         {
@@ -60,6 +60,34 @@ static class RunAnalysis
         var p = new Prep(t);
         m["run.secs"] = p.Ft[^1] - p.Ft[0];
         Flicks(p, m);
+        // Universal sensitivity evidence for drills whose trials Flicks() does not build (reaction, spray,
+        // and other gun drills outside the static/spawn/seen sets): the first shot at each focused target,
+        // scored along the direction the crosshair had to travel when the target was first focused. It emits
+        // the same sens.* counts H1 reads, so every gun drill feeds the sensitivity analysis. Tracking
+        // targets move during the flick, so their first-focus direction is stale by shot time - they serve
+        // through track.* instead.
+        if (!m.ContainsKey("sens.n") && !IsTrackingMode(t.Mode))
+        {
+            var firstFocus = new Dictionary<int, FrameSample>();
+            foreach (var f in t.Frames)
+                if (f.FocusId != 0 && !firstFocus.ContainsKey(f.FocusId)) firstFocus[f.FocusId] = f;
+            int n = 0, over = 0, under = 0;
+            float biasSum = 0;
+            foreach (var shot in t.Shots.Where(s => s.FocusId != 0 && s.Accurate && s.Speed < .25f && s.FocusRadius > 0)
+                         .GroupBy(s => s.FocusId).Select(g => g.First()))
+            {
+                if (!firstFocus.TryGetValue(shot.FocusId, out var f0)) continue;
+                float a = MathF.Sqrt(f0.FocusYaw * f0.FocusYaw + f0.FocusPitch * f0.FocusPitch);
+                float r = Math.Max(0.05f, shot.FocusRadius);
+                if (a < Math.Max(0.2f, 1.5f * r)) continue; // not a flick (already on the target)
+                float along = (f0.FocusYaw * shot.ErrYaw + f0.FocusPitch * shot.ErrPitch) / a;
+                n++;
+                biasSum += along / r;
+                if (along > r) over++;
+                else if (along < -r) under++;
+            }
+            if (n > 0) { m["sens.n"] = n; m["sens.over"] = over; m["sens.under"] = under; m["sens.bias_r"] = biasSum / n; }
+        }
         if (StaticModes.Contains(Base(t.Mode)) && StaticTargetMode(t.Mode))
         {
             var first = t.Shots.Where(s => s.FocusId != 0).GroupBy(s => s.FocusId).Select(g => g.First())
@@ -73,7 +101,7 @@ static class RunAnalysis
             }
         }
         SpeedTier(p, m);
-        if (Base(t.Mode) is "tracking" or "airtrack" or "reacttrack" or "trackv") Tracking(p, m);
+        if (IsTrackingMode(t.Mode)) Tracking(p, m);
         Crosshair(p, m);
         Movement(p, m);
         Strafing(p, m);
@@ -220,6 +248,13 @@ static class RunAnalysis
         return variant == null || (variant.Drift == 0 && variant.VerticalDrift == 0 && !variant.SideStep);
     }
 
+    /// <summary>Tracking-family modes (classic keys and the course variants): their targets move during a flick.</summary>
+    internal static bool IsTrackingMode(string mode) =>
+        Base(mode) is "tracking" or "airtrack" or "reacttrack" or "trackv"
+        || (mode.StartsWith("course-", StringComparison.Ordinal)
+            && (mode.Contains("-tracking-", StringComparison.Ordinal) || mode.Contains("-reactive-", StringComparison.Ordinal)
+                || mode.Contains("-control-", StringComparison.Ordinal)));
+
     static void Flicks(Prep p, Dictionary<string, float> m)
     {
         var t = p.T;
@@ -244,6 +279,9 @@ static class RunAnalysis
             m["sens.n"] = controlled.Count;
             m["sens.over"] = controlled.Count(r => r.Over);
             m["sens.under"] = controlled.Count(r => r.Under);
+            // Mean landing error along the flick direction, in target radii: the magnitude the over/under
+            // counts cannot see (a 50/50 split can still land systematically past or short of centre).
+            m["sens.bias_r"] = Dsp.Mean(controlled.Select(r => r.S / Math.Max(0.05f, r.R)));
             var over = controlled.Where(r => r.Over).ToList();
             var under = controlled.Where(r => r.Under).ToList();
             if (over.Count > 0) m["sens.over_pct"] = 100 * Dsp.Mean(over.Select(r => r.S / r.A));
@@ -258,7 +296,7 @@ static class RunAnalysis
             m["flick.end_err_pct"] = 100 * Dsp.Median(prim.Select(r => r.EndErr));
             // Over/undershoot and gain only on targets that don't move: leading a strafing bot would read as overshoot.
             var still = prim.Where(r => !r.Bot && StaticTargetMode(t.Mode)).ToList();
-            if (still.Count > 0) { m["flick.n_still"] = still.Count; m["flick.gain"] = Dsp.Mean(still.Select(r => r.Gain)); }
+            if (still.Count > 0) { m["flick.n_still"] = still.Count; m["flick.gain"] = Dsp.Mean(still.Select(r => r.Gain)); m["flick.bias_r"] = Dsp.Mean(still.Select(r => r.S / Math.Max(0.05f, r.R))); }
             // A successful click can hide a long initial landing followed by a return.
             var recovered = still.Where(r => r.Over && r.Hit && r.Nc > 0 && float.IsFinite(r.Tc)).ToList();
             m["flick.recovered_over_n"] = recovered.Count;

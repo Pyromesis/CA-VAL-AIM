@@ -37,8 +37,11 @@ public partial class PreparationScreen : ScreenBase
         else Main.I.ShowLockIn();
     }
 
+    protected override bool AnimatedBackdrop => false;
+
     protected override void Build()
     {
+        AddChild(new MinimalBackdrop());
         sourceCount = 0;
         float k = K;
         var root = Margins(VBox(18 * k), 54 * k, 36 * k, 54 * k, 30 * k);
@@ -52,9 +55,7 @@ public partial class PreparationScreen : ScreenBase
             "STEP BY STEP · PAUSE AND SKIP AVAILABLE · NEVER FORCE PAIN, BREATHING OR RANGE OF MOTION"));
         title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         head.AddChild(title);
-        var back = Btn("BACK", VButton.Look.Secondary, Back, 145, 48, 18);
-        back.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        head.AddChild(back);
+        head.AddChild(BackLink(Back));
         col.AddChild(head);
 
         var columns = HBox(20 * k);

@@ -53,7 +53,20 @@ public partial class Main : Node
         Settings.Save();
     }
     public int EnemyColorIndex => Settings.EnemyColorOverride >= 0 ? Settings.EnemyColorOverride : Valorant.EnemyHighlight;
-    public Color EnemyColor => UiTheme.EnemyColors[Math.Clamp(EnemyColorIndex, 0, UiTheme.EnemyColors.Length - 1)];
+    public Color EnemyColor
+    {
+        get
+        {
+            if (Settings.EnemyColorOverride == 4 && Color.HtmlIsValid(Settings.EnemyColorCustom))
+            {
+                string h = Settings.EnemyColorCustom.TrimStart('#');
+                if (h.Length >= 6)
+                    return new Color(Convert.ToInt32(h[..2], 16) / 255f, Convert.ToInt32(h[2..4], 16) / 255f,
+                        Convert.ToInt32(h[4..6], 16) / 255f);
+            }
+            return UiTheme.EnemyColors[Math.Clamp(EnemyColorIndex, 0, UiTheme.EnemyColors.Length - 1)];
+        }
+    }
     public int WindowMode => Settings.WindowModeOverride >= 0 ? Settings.WindowModeOverride : Valorant.WindowMode;
     public bool VSync => Settings.VSyncOverride >= 0 ? Settings.VSyncOverride == 1 : Valorant.VSync;
     public int FpsCap => Settings.FpsCapOverride >= 0 ? Settings.FpsCapOverride : (int)Valorant.FrameRateLimit;
@@ -80,6 +93,10 @@ public partial class Main : Node
         // Old builds stored Easy/Normal/Hard; map once onto the 5 rank tiers.
         if (Settings.Tier < 0 || Settings.Tier > 4) Settings.Tier = Settings.Difficulty switch { 0 => 0, 2 => 3, _ => 2 };
         Settings.TrainingGame = OnboardingCatalog.NormalizeGame(Settings.TrainingGame);
+        // Scheduling headroom for the frame loop: AboveNormal keeps input/render frames from waiting behind
+        // background work (indexers, browsers) without starving the MMCSS-boosted audio thread.
+        try { System.Diagnostics.Process.GetCurrentProcess().PriorityClass = System.Diagnostics.ProcessPriorityClass.AboveNormal; }
+        catch { /* priority is best-effort */ }
         Reimport();
         Sfx.Volume = Settings.Volume;
         AddChild(new Sfx { Name = "Sfx" });
@@ -246,6 +263,10 @@ public partial class Main : Node
             case "taskstudio" or "tasks": Callable.From(ShowTaskStudio).CallDeferred(); break;
             case "reaction" or "reactions": Callable.From(ShowReactionStats).CallDeferred(); break;
             case "senslab" or "sens-lab": Callable.From(ShowSensLab).CallDeferred(); break;
+            case "skilldrills":
+                var sk = CmdLine.After("--skill") ?? "flicking";
+                Callable.From(() => ShowSkillDrills(Enum.TryParse<Analysis.Skill>(sk, true, out var parsed) ? parsed : Analysis.Skill.Flicking)).CallDeferred();
+                break;
             case "sensitivity": Callable.From(ShowSensitivity).CallDeferred(); break;
             case "converter" or "sens-converter": Callable.From(ShowSensitivityConverter).CallDeferred(); break;
             case "preparation" or "prep": Callable.From(() => ShowPreparation(CmdLine.After("--prep") ?? "full")).CallDeferred(); break;
@@ -482,6 +503,13 @@ public partial class Main : Node
     public void ShowRoutines() => SetScreen(new RoutinesScreen());
 
     public void ShowSettings() => SetScreen(new SettingsScreen());
+    /// <summary>True when the menu is in the generic aim-only mode ("other games"): no Valorant-specific
+    /// content, only drills that train pure aim without player movement.</summary>
+    public bool AimOnly => Settings.TrainingGame != "valorant";
+
+    /// <summary>Only the exercises that train one coach skill (from a profile skill row click).</summary>
+    public void ShowSkillDrills(Analysis.Skill skill) => SetScreen(new SkillDrillsScreen(skill));
+
     public void ShowStats() => SetScreen(new StatsScreen());
     /// <summary>Reaction times by category (Stats → REACTION TIMES).</summary>
     public void ShowReactionStats() => SetScreen(new ReactionStatsScreen());
@@ -530,18 +558,21 @@ public partial class Main : Node
     {
         if (Dev) { Engine.MaxFps = 0; DisplayServer.WindowSetVsyncMode(DisplayServer.VSyncMode.Disabled); return; } // benchmarkable
         int cap = FpsCap;
-        // Valorant's "unlimited" (FrameRateLimit=0) means "as fast as the monitor": following the refresh
-        // rate instead of an uncapped loop is what stops the app from pinning CPU/GPU on menus.
-        if (cap <= 0) cap = ScreenRefresh();
+        bool vsync = VSync;
+        // Unlimited (Valorant FrameRateLimit=0, or no override) means uncapped in both modes: with VSync off
+        // the present queue stays empty, and with VSync on mailbox presenting paces itself to the refresh rate.
+        // Capping Engine.MaxFps at the refresh rate alongside mailbox measured as ~1 queued frame plus severe
+        // judder in Godot (mailbox needs >=2x headroom to replace the pending frame instead of waiting on it).
+        int ceiling = cap > 0 ? cap : 0;
         // The menu has no gameplay to smooth: 60 is plenty and leaves the GPU idle between drills. The same goes for a
         // paused drill and its results screen, which used to keep rendering at the full in-game rate.
         bool idleGame = screen is GameSession { State: GameSession.St.Paused or GameSession.St.Results };
-        if (!inGame || idleGame) cap = Math.Min(cap, 60);
+        if (!inGame || idleGame) ceiling = ceiling <= 0 ? 60 : Math.Min(ceiling, 60);
         // In the background (alt-tabbed to VALORANT, minimised) nobody is looking: a few frames per second keep the
         // window alive and give the CPU and GPU back to the game.
-        if (!appFocused) cap = Math.Min(cap, BackgroundFps);
-        Engine.MaxFps = Math.Max(1, cap);
-        DisplayServer.WindowSetVsyncMode(VSync ? DisplayServer.VSyncMode.Enabled : DisplayServer.VSyncMode.Disabled);
+        if (!appFocused) ceiling = ceiling <= 0 ? BackgroundFps : Math.Min(ceiling, BackgroundFps);
+        Engine.MaxFps = ceiling;
+        DisplayServer.WindowSetVsyncMode(vsync ? DisplayServer.VSyncMode.Mailbox : DisplayServer.VSyncMode.Disabled);
     }
 
     /// <summary>Monitor refresh rate (fallback 144 when the display server can't report it).</summary>

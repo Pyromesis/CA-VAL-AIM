@@ -42,6 +42,8 @@ public partial class Hud : Control
     MinimapCanvas? minimap;
     readonly List<Vector3> minimapSpots = new();
     readonly Dictionary<int, float> seenAt = new();
+    float minimapAt = -99f, minimapYaw;
+    Vector3 minimapPos;
 
     // tiny string caches so steady-state frames don't allocate
     sealed class Cache
@@ -111,7 +113,20 @@ public partial class Hud : Control
                 float w = Mathf.Min(230 * hudK, size.X * 0.24f);
                 minimapFrame.Position = new Vector2(size.X - 26 * hudK - w, 50 * hudK);
                 minimapFrame.Size = new Vector2(w, w);
-                minimap.QueueRedraw();
+                // Repaint at most every 50 ms, or immediately when the view direction/position actually moved:
+                // the rotated map art is the most expensive canvas in the HUD and smooth turning already
+                // redraws it every frame through the movement checks.
+                var eye = s.View.Eye;
+                float yawNow = s.View.Yaw;
+                bool moved = eye.DistanceSquaredTo(minimapPos) > 0.0025f
+                    || MathF.Abs(Mathf.Wrap(yawNow - minimapYaw, -180f, 180f)) > 0.5f;
+                if (moved || s.Now - minimapAt >= 0.05f)
+                {
+                    minimap.QueueRedraw();
+                    minimapAt = s.Now;
+                    minimapPos = eye;
+                    minimapYaw = yawNow;
+                }
             }
         }
         if (locRev != Loc.Revision)

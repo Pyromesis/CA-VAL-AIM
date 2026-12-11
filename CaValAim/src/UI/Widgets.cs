@@ -395,31 +395,49 @@ public abstract partial class ScreenBase : Control
 
     protected static Control Expander() => new() { SizeFlagsHorizontal = SizeFlags.ExpandFill, SizeFlagsVertical = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore };
 
-    /// <summary>Screen title block: accent tick, big light heading, dim caption. Used by every non-menu screen.</summary>
+    /// <summary>Screen title block in the reaction-times language: one big light title over a dim sentence
+    /// subtitle (all-caps captions are sentence-cased). Used by every non-menu screen.</summary>
     protected Control Heading(string title, string sub)
     {
-        var v = VBox(5 * K);
-        var kicker = new DrawBox
-        {
-            CustomMinimumSize = new Vector2(0, 3 * K),
-            OnDraw = d =>
-            {
-                float k = K;
-                float solid = MathF.Min(34 * k, d.Size.X);
-                d.DrawRect(new Rect2(0, 0, solid, MathF.Max(1.5f, 2 * k)), UiTheme.Accent);
-                if (d.Size.X > solid)
-                    Gfx.HGradient(d, new Rect2(solid, 0, d.Size.X - solid, MathF.Max(1.5f, 2 * k)),
-                        new Color(1, 1, 1, 0.10f), new Color(1, 1, 1, 0f));
-            },
-        };
-        v.AddChild(kicker);
-        v.AddChild(Lbl(title, UiTheme.Light, 46, UiTheme.Text));
-        var subLine = Lbl(sub, UiTheme.HudWide, 11.5f, UiTheme.Faint);
+        var v = VBox(7 * K);
+        v.AddChild(Lbl(title, UiTheme.Light, 52, UiTheme.Text));
+        var subLine = Lbl(sub, UiTheme.Body, 15, UiTheme.Dim);
+        subLine.Text = SentenceCase(subLine.Text);
         subLine.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         subLine.ClipText = true;
         v.AddChild(subLine);
         return v;
     }
+
+    /// <summary>Turns an ALL-CAPS caption into a sentence ("CHANGES SAVED NOW" → "Changes saved now");
+    /// text that is already sentence case is returned unchanged.</summary>
+    static string SentenceCase(string s)
+    {
+        int letters = 0, upper = 0;
+        foreach (char c in s) if (char.IsLetter(c)) { letters++; if (char.IsUpper(c)) upper++; }
+        if (letters == 0 || upper < letters * 0.7f) return s;
+        var chars = s.ToLowerInvariant().ToCharArray();
+        bool cap = true;
+        for (int i = 0; i < chars.Length; i++)
+        {
+            if (cap && char.IsLetter(chars[i])) { chars[i] = char.ToUpperInvariant(chars[i]); cap = false; }
+            else if (chars[i] == '.') cap = true;
+            else if (!char.IsWhiteSpace(chars[i])) cap = false;
+        }
+        return new string(chars);
+    }
+
+    /// <summary>Quiet header link (the minimal screens' navigation): brightens on hover with a hairline.</summary>
+    protected MLink HeadLink(string label, Action onClick, string? tooltip = null, bool active = false)
+    {
+        var l = new MLink { K = K, Label = label, Px = 12.5f, Active = active, TooltipText = tooltip ?? "" };
+        l.Pressed += onClick;
+        return l;
+    }
+
+    /// <summary>The standard "back to menu" link of the minimal headers.</summary>
+    protected MLink BackLink(Action onBack) =>
+        HeadLink(Loc.Spanish ? "← MENÚ" : "← MENU", onBack);
 }
 
 /// <summary>A Control whose drawing is supplied by a delegate (one-off decorations).</summary>

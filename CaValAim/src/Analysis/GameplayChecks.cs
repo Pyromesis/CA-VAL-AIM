@@ -90,6 +90,102 @@ static class GameplayChecks
         Check(UI.SensLabScreen.CorrectivePlan(measuredUnder with { Flicks = 4, OffTarget = 2 }) == null,
             "sensitivity correction: insufficient measurements never create a routine");
 
+        // Every section's runs feed the global sensitivity analysis, even sections with their own sens profile.
+        var sensStore = new StatsStore();
+        sensStore.Runs.Add(new RunRecord
+        {
+            Mode = "flick", When = DateTime.Now, Sens = .30f, SensSection = "Precision", Tier = 1,
+            Metrics = new Dictionary<string, float>
+            {
+                ["analysis.version"] = 3, ["context.dpi"] = 800, ["context.weapon"] = 1,
+                ["flick.n_still"] = 40, ["flick.n_over"] = 32, ["flick.n_under"] = 8, ["flick.n_off"] = 40,
+                ["flick.overshoot_share"] = .8f, ["flick.under_share"] = .2f,
+                ["shot.n"] = 40, ["micro.n"] = 20,
+            },
+        });
+        var sensProfile = Coach.BuildProfile(sensStore, .30f, 800, 1,
+            new Dictionary<string, float> { ["Precision"] = .22f });
+        Check(sensProfile.Sens is { Confidence: > 0 } sensAdvice && sensAdvice.Reason.Contains("Signals:")
+            && sensProfile.SensLab?.Current is { HasData: true },
+            "sensitivity analysis uses runs from sections with their own profile too");
+
+        // Balanced over/under counts can still land systematically past centre: the magnitude bias (and the
+        // absolute gain, present on older runs) must produce a recommendation instead of a permanent "keep".
+        var biasStore = new StatsStore();
+        for (int s = 0; s < 2; s++)
+            biasStore.Runs.Add(new RunRecord
+            {
+                Mode = "flick", When = DateTime.Now.AddDays(-2 + s * 2), Sens = .30f, Tier = 1,
+                Metrics = new Dictionary<string, float>
+                {
+                    ["analysis.version"] = 4, ["context.dpi"] = 800, ["context.weapon"] = 1,
+                    ["flick.n_still"] = 100, ["flick.n_over"] = 25, ["flick.n_under"] = 25, ["flick.n_off"] = 50,
+                    ["flick.overshoot_share"] = .5f, ["flick.under_share"] = .5f, ["flick.bias_r"] = .8f, ["flick.gain"] = 1.08f,
+                },
+            });
+        var biasProfile = Coach.BuildProfile(biasStore, .30f, 800, 1);
+        Check(biasProfile.Sens?.Direction == "lower" && biasProfile.SensLab?.Current?.Verdict == SensVerdict.Overshoot,
+            "sensitivity: balanced counts with a strong landing bias still recommend (magnitude + gain)");
+
+        // Legacy runs have no bias keys, but flick.gain alone must be able to point the recommendation.
+        var legacyStore = new StatsStore();
+        for (int s = 0; s < 2; s++)
+            legacyStore.Runs.Add(new RunRecord
+            {
+                Mode = "flick", When = DateTime.Now.AddDays(-2 + s * 2), Sens = .30f, Tier = 1,
+                Metrics = new Dictionary<string, float>
+                {
+                    ["analysis.version"] = 3, ["context.dpi"] = 800, ["context.weapon"] = 1,
+                    ["flick.n_still"] = 120, ["flick.n_over"] = 30, ["flick.n_under"] = 30, ["flick.n_off"] = 60,
+                    ["flick.overshoot_share"] = .5f, ["flick.under_share"] = .5f, ["flick.gain"] = 1.14f,
+                },
+            });
+        var legacyProfile = Coach.BuildProfile(legacyStore, .30f, 800, 1);
+        Check(legacyProfile.Sens?.Direction == "lower",
+            "sensitivity: legacy runs without bias keys still recommend from absolute gain");
+
+        // Aim-only ("other games") filtering: generic aim stays, Valorant execution/movement/spray goes.
+        Modes.TrainingMode Mode(string key) => Modes.ModeRegistry.Find(key)!();
+        Check(Modes.TrainingCatalog.IsAimOnly(Mode("gridshot")) && Modes.TrainingCatalog.IsAimOnly(Mode("flick"))
+            && Modes.TrainingCatalog.IsAimOnly(Mode("tracking")) && Modes.TrainingCatalog.IsAimOnly(Mode("reactlab:visual")),
+            "aim-only mode keeps generic flick/tracking/reaction drills");
+        Check(!Modes.TrainingCatalog.IsAimOnly(Mode("peek")) && !Modes.TrainingCatalog.IsAimOnly(Mode("spray_vandal"))
+            && !Modes.TrainingCatalog.IsAimOnly(Mode("deathmatch")) && !Modes.TrainingCatalog.IsAimOnly(Mode("counterstrafe"))
+            && !Modes.TrainingCatalog.IsAimOnly(Mode("flashpeek")),
+            "aim-only mode hides Valorant execution, spray patterns, deathmatch and movement drills");
+
+        // Skill rows open only their own drills.
+        Check(UI.SkillDrillsScreen.Matches(Skill.Flicking, Mode("gridshot"))
+            && !UI.SkillDrillsScreen.Matches(Skill.Flicking, Mode("spray_vandal"))
+            && UI.SkillDrillsScreen.Matches(Skill.Utility, Mode("flashpeek"))
+            && !UI.SkillDrillsScreen.Matches(Skill.Movement, Mode("gridshot"))
+            && UI.SkillDrillsScreen.Matches(Skill.Movement, Mode("counterstrafe")),
+            "skill drill mapping: each skill matches only its own drills");
+        var flickDrills = UI.SkillDrillsScreen.DrillsFor(Skill.Flicking, aimOnly: false);
+        Check(flickDrills.Any(x => x.Info.Key == "flick") && flickDrills.Any(x => x.Info.Key == "gridshot")
+            && flickDrills.All(x => !x.Info.Key.StartsWith("spray", StringComparison.Ordinal)),
+            "skill drills list starts with the curated drills and contains nothing else");
+        Check(UI.SkillDrillsScreen.DrillsFor(Skill.Utility, aimOnly: true).Count == 0
+            && UI.SkillDrillsScreen.DrillsFor(Skill.Tracking, aimOnly: true).Count > 0,
+            "aim-only skill lists drop Valorant-only skills but keep tracking");
+
+        // Drills without flick trials (reaction, spray, ...) still feed H1 through first-shot evidence.
+        var fallbackRun = new RunTelemetry { Mode = "reaction", Tier = 1, Sens = .3f, Dpi = 800, Weapon = "Vandal", Duration = 2 };
+        for (int i = 0; i < 40; i++)
+        {
+            bool focused = i >= 10 && i < 30;
+            fallbackRun.Frames.Add(new FrameSample
+            {
+                T = i * .05f, FocusId = focused ? 7 : 0,
+                FocusYaw = focused ? 10f : 0f, FocusRadius = focused ? 1f : 0f,
+                Flags = (byte)FrameFlags.Alive,
+            });
+        }
+        fallbackRun.Shots.Add(new ShotSample { T = 1f, Zone = -1, FocusId = 7, ErrYaw = 2f, FocusRadius = 1f, Accurate = true });
+        var fallbackMetrics = RunAnalysis.Run(fallbackRun);
+        Check(fallbackMetrics.GetValueOrDefault("sens.n") == 1 && fallbackMetrics.GetValueOrDefault("sens.over") == 1,
+            "sensitivity: drills without flick trials still feed the first-shot evidence");
+
         Check(Game.Bots.BotBrain.TurnDegPerSec(Difficulty.Get(4).Bot) > Game.Bots.BotBrain.TurnDegPerSec(Difficulty.Get(0).Bot),
             "bot aim turn speed follows the difficulty skill instead of snapping every tier equally");
         Check(Game.Bots.BotBrain.SoundErrorRadius(0, 30) > Game.Bots.BotBrain.SoundErrorRadius(0, 5)

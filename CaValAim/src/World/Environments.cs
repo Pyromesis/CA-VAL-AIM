@@ -39,7 +39,7 @@ public static class Environments
         solid.AddRange(walls);
         solid.AddRange(extras);
 
-        var th = Themes.Range;
+        var th = Themes.WithCustom(Themes.Range);
         var wb = new WorldBuilder(th, root, solid, 1234);
         wb.Floor(floor);
         foreach (var w in walls) wb.Wall(w, decorate: true);
@@ -56,7 +56,7 @@ public static class Environments
         quality = Quality(quality);
         SurfaceLib.Lite = quality == 0;
         var root = new Node3D { Name = map.Key };
-        var th = Themes.For(map);
+        var th = Themes.WithCustom(Themes.For(map));
 
         // Real extracted Ascent: the GLBs are external and optional. When present they replace the
         // traced blockout completely, and the collision file generated from the same meshes is used

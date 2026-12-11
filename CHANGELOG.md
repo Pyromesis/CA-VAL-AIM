@@ -2,6 +2,27 @@
 
 ## [Unreleased]
 
+## [2.21.0] - 2026-12-11
+
+### Added
+
+- **Games selector in the main menu (VALORANT / OTHER GAMES).** Choosing OTHER GAMES hides everything VALORANT-specific (tactical/peek/spray drills, maps, weapons, deathmatch, agents, routines) and lists only generic aim drills with no player movement (flicking, tracking, micro, reflex, reaction), for players coming from other shooters.
+- **Skill rows open only their own drills.** Clicking a skill in the AIM COACH profile (Flick, Precision, Tracking, Reaction, Placement, Spray, Movement, Utility) now opens a screen listing only the exercises that train that skill, curated drills first.
+- **Map lighting mood and custom wall/floor colours** (Settings → Video): Day / Dusk / Night (or the map's own) mood for every map, plus wall and floor tint pickers (white = the map's own colours) that also tint the real-map art.
+- **Latency research report** (`reports/Latencia mínima en Godot Windows.md`, in Spanish): quantified input-to-photon budget and the ranked levers, from Godot/Windows/NVIDIA sources.
+
+### Changed
+
+- **Stats screen redesigned** in the same minimal language as Reaction times (plain backdrop, quiet links, big light title, hairline rows) and made faster to open (signal-driven hover, cached mode list, runs grouped in one pass).
+- **All remaining screens share the minimal design**: flat backdrop, light titles and quiet header links instead of the red BACK button (Settings, Aim Coach, Sensitivity, Agents, Academy, Task Studio, Converter, Preparation, Guided Practice).
+- **Minimum-latency presentation**: uncapped FPS at any VSync setting (Mailbox no longer capped at the refresh rate, which measured as ~1 queued frame plus judder), double-buffered swapchain (2 images), audio output latency 15 → 6 ms, telemetry recorded at the analysis-native 240 Hz instead of every uncapped frame, and AboveNormal process priority.
+
+### Fixed
+
+- **The sensitivity coach can now actually recommend.** Its main signal only counted overshoot vs undershoot counts, so a ~50/50 split pinned it at "keep" forever no matter how much data there was. It now also reads the average landing bias (how far past/short of centre flicks land, in target radii) from every drill family, plus an absolute-gain signal that works on previously recorded runs.
+- **Every drill feeds the sensitivity analysis**: drills outside the Sensitivity category (reaction, spray, courses, gun drills) now contribute first-shot directional evidence, and all sections' runs count toward the global profile.
+- **Blockout wall panel seams removed** (the vertical stripes and belt line added earlier read as defects).
+
 ## [2.20.0] - 2026-12-10
 
 ### Changed

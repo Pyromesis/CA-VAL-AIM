@@ -64,8 +64,11 @@ public partial class AgentsScreen : ScreenBase
         Main.I.ShowMenu();
     }
 
+    protected override bool AnimatedBackdrop => false;
+
     protected override void Build()
     {
+        AddChild(new MinimalBackdrop());
         tiles.Clear(); groups.Clear(); chips.Clear();
         page = null; pageScroll = null; searchBox = null; mapSel = null; noMatch = null;
         float k = K;
@@ -94,9 +97,7 @@ public partial class AgentsScreen : ScreenBase
         mapSel = new MMapSelector(this, k) { SizeFlagsVertical = SizeFlags.ShrinkCenter };
         head.AddChild(mapSel);
         head.AddChild(Spacer(4 * k, 0));
-        var back = Btn("BACK", VButton.Look.Secondary, Main.I.ShowMenu, 132, 42, 16);
-        back.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        head.AddChild(back);
+        head.AddChild(BackLink(Main.I.ShowMenu));
         col.AddChild(head);
 
         var body = HBox(30 * k);

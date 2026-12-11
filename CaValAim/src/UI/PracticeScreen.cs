@@ -89,8 +89,11 @@ public partial class PracticeScreen : ScreenBase
 
     static string L(string es, string en) => Loc.Spanish ? es : en;
 
+    protected override bool AnimatedBackdrop => false;
+
     protected override void Build()
     {
+        AddChild(new MinimalBackdrop());
         var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled };
         var root = Margins(scroll, 70 * K, 42 * K, 70 * K, 36 * K);
         root.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);

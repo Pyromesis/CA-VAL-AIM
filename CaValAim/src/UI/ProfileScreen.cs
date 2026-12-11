@@ -46,8 +46,11 @@ public partial class ProfileScreen : ScreenBase
         }
     }
 
+    protected override bool AnimatedBackdrop => false;
+
     protected override void Build()
     {
+        AddChild(new MinimalBackdrop());
         float k = K;
         spinner = null;
         var root = Margins(VBox(16 * k), 48 * k, 26 * k, 48 * k, 30 * k);
@@ -132,13 +135,9 @@ public partial class ProfileScreen : ScreenBase
             tag.SizeFlagsVertical = SizeFlags.ShrinkCenter;
             head.AddChild(tag);
         }
-        var ai = Btn("AI", VButton.Look.Select, Main.I.ShowAiCoach, 92, 52, 16);
-        ai.TooltipText = Loc.Spanish ? "Análisis agregado, tareas, playlist y sensibilidad con IA" : "Aggregate AI analysis, tasks, playlist and sensitivity";
-        ai.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        head.AddChild(ai);
-        var back = Btn("BACK", VButton.Look.Primary, Main.I.ShowMenu, 180, 52, 22);
-        back.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        head.AddChild(back);
+        head.AddChild(HeadLink("AI →", Main.I.ShowAiCoach,
+            Loc.Spanish ? "Análisis agregado, tareas, playlist y sensibilidad con IA" : "Aggregate AI analysis, tasks, playlist and sensitivity"));
+        head.AddChild(BackLink(Main.I.ShowMenu));
         return head;
     }
 
@@ -283,8 +282,8 @@ public partial class ProfileScreen : ScreenBase
         var panel = new VPanel
         {
             Title = "SKILL BREAKDOWN",
-            Caption = narrow ? null : Loc.Spanish ? $"{rated} de 8 valoradas · pasa el ratón por una habilidad para ver detalles"
-                : $"{rated} of 8 rated · hover a skill for details",
+            Caption = narrow ? null : Loc.Spanish ? $"{rated} de 8 valoradas · haz clic en una habilidad para ver solo sus ejercicios"
+                : $"{rated} of 8 rated · click a skill to see only its drills",
             K = k, SizeFlagsVertical = SizeFlags.ExpandFill,
         };
         var h = HBox(14 * k);

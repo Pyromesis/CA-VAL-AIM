@@ -222,8 +222,11 @@ public partial class SensLabScreen : ScreenBase
         }
     }
 
+    protected override bool AnimatedBackdrop => false;
+
     protected override void Build()
     {
+        AddChild(new MinimalBackdrop());
         float k = K;
         var root = Margins(VBox(14 * k), 48 * k, 26 * k, 48 * k, 28 * k);
         root.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
@@ -238,19 +241,10 @@ public partial class SensLabScreen : ScreenBase
             : Heading("SENS LAB", "OVER/UNDERSHOOT, TREMOR AND TRACKING · ACCUMULATED OVER TIME");
         title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         head.AddChild(title);
-        var converter = Btn(Loc.Spanish ? "CONVERTIDOR" : "CONVERTER", VButton.Look.Secondary,
-            Main.I.ShowSensitivityConverter, 190, 48, 16);
-        converter.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        head.AddChild(converter);
+        head.AddChild(HeadLink(Loc.Spanish ? "CONVERTIDOR →" : "CONVERTER →", Main.I.ShowSensitivityConverter));
         if (!Dedicated)
-        {
-            var coach = Btn("AIM COACH", VButton.Look.Secondary, Main.I.ShowProfile, 220, 48, 19);
-            coach.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-            head.AddChild(coach);
-        }
-        var back = Btn("BACK", VButton.Look.Primary, Main.I.ShowMenu, 150, 48, 20);
-        back.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        head.AddChild(back);
+            head.AddChild(HeadLink("AIM COACH →", Main.I.ShowProfile));
+        head.AddChild(BackLink(Main.I.ShowMenu));
         col.AddChild(head);
 
         if (!Dedicated)
@@ -264,7 +258,7 @@ public partial class SensLabScreen : ScreenBase
                 ("microx:sens-fine", "FINE CORRECTIONS", "AJUSTES FINOS"),
                 ("trackv:sens-smooth", "STEADY TRACKING", "SEGUIMIENTO ESTABLE"),
             })
-                drills.AddChild(Btn(Loc.Spanish ? es : en, VButton.Look.Secondary, () => CoachData.StartDrill(key), 205, 40, 15));
+                drills.AddChild(Btn(Loc.Spanish ? es : en, VButton.Look.Ghost, () => CoachData.StartDrill(key), 205, 40, 15));
             col.AddChild(drills);
         }
 

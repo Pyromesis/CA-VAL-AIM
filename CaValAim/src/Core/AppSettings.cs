@@ -15,6 +15,10 @@ public sealed class AppSettings
     public bool LiveSensitivityEnabled;
     public Dictionary<string, SensitivitySearchValue> LiveSensitivityValues = new();
     public int EnemyColorOverride = -1;
+    public string EnemyColorCustom = ""; // "#RRGGBB", used when EnemyColorOverride == 4 (custom colour picker)
+    public string WallColorCustom = "";  // "#RRGGBB" wall tint multiplier for blockout + real art ("" = theme colours)
+    public string FloorColorCustom = ""; // "#RRGGBB" floor tint multiplier ("" = theme colours)
+    public int MapMood;                  // 0 map default, 1 day, 2 dusk, 3 night (WorldLighting.ApplyMood)
     public int WindowModeOverride = -1;
     public int MonitorOverride = -1;   // -1 = same monitor as Valorant
     public int VSyncOverride = -1;     // -1 Valorant, 0 off, 1 on

@@ -43,8 +43,11 @@ public partial class SensitivityConverterScreen : ScreenBase
         else Callable.From(() => { if (IsInstanceValid(sourcePicker)) sourcePicker.GrabFocus(); }).CallDeferred();
     }
 
+    protected override bool AnimatedBackdrop => false;
+
     protected override void Build()
     {
+        AddChild(new MinimalBackdrop());
         float k = K;
         var root = Margins(VBox(14 * k), 44 * k, 24 * k, 44 * k, 24 * k);
         root.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
@@ -57,9 +60,7 @@ public partial class SensitivityConverterScreen : ScreenBase
             "CM/360 FOR FPS · CM PER SCREEN FOR OSU! · NO OTHER GAME IS CHANGED"));
         title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         head.AddChild(title);
-        var back = Btn("BACK", VButton.Look.Primary, Main.I.ShowMenu, 140, 46, 18);
-        back.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        head.AddChild(back);
+        head.AddChild(BackLink(Main.I.ShowMenu));
         col.AddChild(head);
 
         var scroll = new ScrollContainer

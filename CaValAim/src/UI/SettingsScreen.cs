@@ -61,8 +61,11 @@ public partial class SettingsScreen : ScreenBase
     static AppSettings St => Main.I.Settings;
     static string L(string es, string en) => Loc.Spanish ? es : en;
 
+    protected override bool AnimatedBackdrop => false;
+
     protected override void Build()
     {
+        AddChild(new MinimalBackdrop());
         refreshers.Clear();
         float k = K;
         float vw = GetViewportRect().Size.X;
@@ -77,9 +80,7 @@ public partial class SettingsScreen : ScreenBase
         var title = Heading("SETTINGS", L("LOS CAMBIOS SE GUARDAN AL INSTANTE", "CHANGES ARE SAVED IMMEDIATELY"));
         title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         head.AddChild(title);
-        var back = Btn("BACK", VButton.Look.Secondary, Back, 132, 42, 16);
-        back.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        head.AddChild(back);
+        head.AddChild(BackLink(Back));
         col.AddChild(head);
 
         var categories = new[]
@@ -273,9 +274,27 @@ public partial class SettingsScreen : ScreenBase
 
     void BuildTargets(VBoxContainer v)
     {
+        float k = K;
         v.AddChild(Selector("Enemy highlight",
-            () => St.EnemyColorOverride < 0 ? $"Valorant ({UiTheme.EnemyColorNames[Math.Clamp(App.Valorant.EnemyHighlight, 0, 3)]})" : UiTheme.EnemyColorNames[St.EnemyColorOverride],
-            d => St.EnemyColorOverride = Wrap(St.EnemyColorOverride + d, -1, 3), swatch: () => App.EnemyColor));
+            () => St.EnemyColorOverride < 0 ? $"Valorant ({UiTheme.EnemyColorNames[Math.Clamp(App.Valorant.EnemyHighlight, 0, 3)]})"
+                : St.EnemyColorOverride == 4 ? L("Custom", "Personalizado")
+                : UiTheme.EnemyColorNames[Math.Clamp(St.EnemyColorOverride, 0, 3)],
+            d => St.EnemyColorOverride = Wrap(St.EnemyColorOverride + d, -1, 4), swatch: () => App.EnemyColor));
+        var pickerRow = HBox(10 * k);
+        pickerRow.AddChild(Lbl(L("Custom colour", "Color personalizado"), UiTheme.Body, 14, UiTheme.TextSoft));
+        var picker = new ColorPickerButton
+        {
+            Color = App.EnemyColor, EditAlpha = false,
+            CustomMinimumSize = new Vector2(170 * k, 38 * k), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+        };
+        picker.ColorChanged += c =>
+        {
+            St.EnemyColorCustom = "#" + c.ToHtml(false);
+            St.EnemyColorOverride = 4;
+            Changed();
+        };
+        pickerRow.AddChild(picker);
+        v.AddChild(pickerRow);
         v.AddChild(Segmented("Enemy outlines + fresnel", new[] { "OFF", "ON" }, () => St.Outlines ? 1 : 0, i => St.Outlines = i == 1));
         v.AddChild(Segmented("Aim drill targets", new[] { "VALORANT", "CLASSIC" }, () => St.TargetStyle == Target.StyleClassic ? 1 : 0,
             i => St.TargetStyle = i == 1 ? Target.StyleClassic : Target.StyleValorant,
@@ -501,6 +520,35 @@ public partial class SettingsScreen : ScreenBase
         v.AddChild(Selector("Graphics quality", () => QualityName(St.Quality),
             d => St.Quality = Wrap(St.Quality + d, 0, 3),
             note: () => "Applies on next drill"));
+        v.AddChild(Segmented(L("Map lighting", "Iluminación del mapa"),
+            new[] { L("Map default", "Del mapa"), L("Day", "Día"), L("Dusk", "Atardecer"), L("Night", "Noche") },
+            () => Math.Clamp(St.MapMood, 0, 3), i => St.MapMood = i,
+            note: () => L("Sun, sky and fog mood for every map. Applies on the next drill.",
+                "Sol, cielo y niebla de todos los mapas. Se aplica en el próximo ejercicio.")));
+
+        Color ParseHex(string hex, Color fallback)
+        {
+            string h = (hex ?? "").Trim().TrimStart('#');
+            if (h.Length < 6 || !int.TryParse(h[..6], System.Globalization.NumberStyles.HexNumber, null, out int rgb)) return fallback;
+            return new Color((rgb >> 16 & 255) / 255f, (rgb >> 8 & 255) / 255f, (rgb & 255) / 255f);
+        }
+        void TintRow(string label, string hex, Action<string> set)
+        {
+            var row = HBox(10 * k);
+            row.AddChild(Lbl(label, UiTheme.Body, 14, UiTheme.TextSoft));
+            var picker = new ColorPickerButton
+            {
+                Color = ParseHex(hex, Colors.White), EditAlpha = false,
+                CustomMinimumSize = new Vector2(170 * k, 38 * k), SizeFlagsHorizontal = Control.SizeFlags.ExpandFill,
+            };
+            picker.ColorChanged += c => { set("#" + c.ToHtml(false)); Changed(); };
+            row.AddChild(picker);
+            v.AddChild(row);
+        }
+        TintRow(L("Wall colour", "Color de paredes"), St.WallColorCustom ?? "", h => St.WallColorCustom = (h == "#ffffff" ? "" : h));
+        TintRow(L("Floor colour", "Color de suelo"), St.FloorColorCustom ?? "", h => St.FloorColorCustom = (h == "#ffffff" ? "" : h));
+        v.AddChild(NoteRow(() => L("White = the map's own colours. Applies on the next drill.",
+            "Blanco = colores propios del mapa. Se aplica en el próximo ejercicio.")));
 
     }
 

@@ -45,6 +45,11 @@ public static class TrainingCatalog
         },
     };
 
+    /// <summary>Aim-only drills for the "other games" menu mode: generic aim (flicking, tracking, micro, reflex,
+    /// reaction) with no player movement and nothing Valorant-specific (no tactical/peek/utility/spray-pattern drills).</summary>
+    public static bool IsAimOnly(TrainingMode mode) =>
+        mode.Category != "Agents" && SectionOf(mode) != "Tactical" && !mode.Movement;
+
     public static readonly AimVariant[] All = Build().ToArray();
 
     static IEnumerable<AimVariant> Build()

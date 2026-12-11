@@ -85,6 +85,44 @@ public static class Themes
         _ => Ascent(m.Palette),
     };
 
+    /// <summary>Custom wall/floor tints from Settings ("#RRGGBB" multipliers; white = no tint).</summary>
+    public static (Color Wall, Color Floor) CustomTints()
+    {
+        var s = Main.I?.Settings;
+        return (TintOf(s?.WallColorCustom), TintOf(s?.FloorColorCustom));
+    }
+
+    static Color TintOf(string? hex)
+    {
+        if (string.IsNullOrWhiteSpace(hex)) return Colors.White;
+        string h = hex.Trim().TrimStart('#');
+        if (h.Length < 6 || !int.TryParse(h[..6], System.Globalization.NumberStyles.HexNumber, null, out int rgb)) return Colors.White;
+        return new Color((rgb >> 16 & 255) / 255f, (rgb >> 8 & 255) / 255f, (rgb & 255) / 255f);
+    }
+
+    /// <summary>Applies the player's wall/floor colour multipliers to a theme's surfaces (white tint = unchanged).</summary>
+    public static Theme WithCustom(Theme th)
+    {
+        var (wall, floor) = CustomTints();
+        if (wall == Colors.White && floor == Colors.White) return th;
+        static Surface Tinted(Surface s, Color mul) => mul == Colors.White ? s
+            : s.With(new Color(Mathf.Min(1f, s.Tint.R * mul.R), Mathf.Min(1f, s.Tint.G * mul.G), Mathf.Min(1f, s.Tint.B * mul.B)));
+        return th with
+        {
+            Wall = Tinted(th.Wall, wall),
+            Base = Tinted(th.Base, wall),
+            Cap = Tinted(th.Cap, wall),
+            Trim = Tinted(th.Trim, wall),
+            Cover = Tinted(th.Cover, wall),
+            CoverFrame = Tinted(th.CoverFrame, wall),
+            Backdrop = Tinted(th.Backdrop, wall),
+            Roof = Tinted(th.Roof, wall),
+            Floor = Tinted(th.Floor, floor),
+            GroundSurf = Tinted(th.GroundSurf, floor),
+            Elevated = Tinted(th.Elevated, floor),
+        };
+    }
+
     /// <summary>Venice-like: warm stucco, stone bases, terracotta copings, cobbled streets, pale crates.</summary>
     static Theme Ascent(MapPalette p) => new()
     {

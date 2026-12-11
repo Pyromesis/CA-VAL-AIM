@@ -6,17 +6,22 @@ using CaValAim.Modes;
 namespace CaValAim.UI;
 
 /// <summary>
-/// Career / stats: tier tabs on top; for the selected tier one row per drill with runs, best, average of the
-/// last 10, accuracy, kill/reaction time, best badge and a sparkline of the last 20 scores.
+/// Career / stats, in the same minimal language as the reaction-times screen: tier tabs on top; for the selected
+/// tier one row per drill with runs, best, average of the last 10, accuracy, kill/reaction time, best badge and a
+/// history line of the last 20 scores.
 /// </summary>
 public partial class StatsScreen : ScreenBase
 {
+    protected override bool AnimatedBackdrop => false;
+
     static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
     /// <summary>Remembered across visits within the session.</summary>
     static int selTier = -99;
 
-    readonly List<TrainingMode> modes = ModeRegistry.All.Select(f => f()).ToList();
-    readonly List<VButton> tabs = new();
+    // Instantiating every mode factory on each visit cost a visible hitch on entry; instances are read-only here.
+    static readonly List<TrainingMode> SharedModes = ModeRegistry.All.Select(f => f()).ToList();
+    readonly List<TrainingMode> modes = SharedModes;
+    readonly List<StatsTierTab> tabs = new();
     VBoxContainer? table;
     DrawBox? summary;
 
@@ -31,6 +36,8 @@ public partial class StatsScreen : ScreenBase
             ? new[] { "DRILL", "RUNS", "BEST", "AVG · 10", "ACCURACY", "KILL / REACT", "BADGE", "LAST 20" }
             : new[] { "DRILL", "RUNS", "BEST", "AVG · LAST 10", "ACCURACY", "KILL / REACT", "BEST BADGE", "LAST 20 RUNS" };
 
+    static string L(string en, string es) => Loc.Spanish ? es : en;
+
     protected override void Build()
     {
         float k = K;
@@ -39,59 +46,59 @@ public partial class StatsScreen : ScreenBase
         bool legacy = Main.I.Stats.Runs.Any(r => r.Tier < 0);
         if (selTier < 0 && !legacy) selTier = Main.I.Tier;
 
-        bool narrow = GetViewportRect().Size.X < 1280;
-        var root = Margins(VBox(16 * k), 48 * k, 30 * k, 48 * k, 34 * k);
-        root.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        AddChild(root);
-        var col = (VBoxContainer)root.GetChild(0);
+        var vp = GetViewportRect().Size;
+        float side = Mathf.Clamp(vp.X * 0.05f, 28 * k, 112 * k);
+        AddChild(new MinimalBackdrop());
+        var page = Margins(VBox(0), side, 44 * k, side, 30 * k);
+        page.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        AddChild(page);
+        var col = (VBoxContainer)page.GetChild(0);
 
-        var head = HBox(16 * k);
-        var title = Heading(Loc.Spanish ? "TRAYECTORIA" : "CAREER",
-            Loc.Spanish ? "TUS PARTIDAS POR EJERCICIO Y NIVEL · LAS PUNTUACIONES SOLO SON COMPARABLES DENTRO DE UN NIVEL"
-                        : "YOUR RUNS PER DRILL AND TIER · SCORES ARE ONLY COMPARABLE WITHIN A TIER");
-        title.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        head.AddChild(title);
-        summary = new DrawBox { OnDraw = DrawSummary };
-        var react = Btn(Loc.Spanish ? "TIEMPOS DE REACCIÓN" : "REACTION TIMES", VButton.Look.Secondary, Main.I.ShowReactionStats, 230, 52, 16);
-        react.SizeFlagsVertical = SizeFlags.ShrinkCenter;
-        react.TooltipText = Loc.Spanish ? "Tus tiempos de reacción por categoría: visual, auditiva, periférica, elección y flick"
-                                        : "Your reaction times by category: visual, audio, peripheral, choice and flick";
-        head.AddChild(react);
-        var back = Btn("BACK", VButton.Look.Primary, Main.I.ShowMenu, 180, 52, 22);
-        back.SizeFlagsVertical = SizeFlags.ShrinkCenter;
+        var head = HBox(0);
+        var back = new MLink { K = k, Label = L("← MENU", "← MENÚ"), Px = 12.5f, Delay = 0.02f };
+        back.Pressed += Main.I.ShowMenu;
         head.AddChild(back);
+        head.AddChild(Expander());
+        var react = new MLink
+        {
+            K = k, Label = L("REACTION TIMES →", "TIEMPOS DE REACCIÓN →"), Px = 12.5f, Delay = 0.05f,
+            TooltipText = L("Your reaction times by category: visual, audio, peripheral, choice and flick",
+                            "Tus tiempos de reacción por categoría: visual, auditiva, periférica, elección y flick"),
+        };
+        react.Pressed += Main.I.ShowReactionStats;
+        head.AddChild(react);
         col.AddChild(head);
-        if (narrow)
-        {
-            // The three totals do not fit beside the heading at 1024x768; give them their own full-width row.
-            summary.CustomMinimumSize = new Vector2(0, 76 * k);
-            col.AddChild(summary);
-        }
-        else
-        {
-            summary.CustomMinimumSize = new Vector2(420 * k, 90 * k);
-            // Put the summary before the back button, matching the wide header order.
-            head.RemoveChild(react);
-            head.RemoveChild(back);
-            head.AddChild(summary);
-            head.AddChild(react);
-            head.AddChild(back);
-        }
+        col.AddChild(Spacer(0, 40 * k));
 
-        // tier tabs
-        var tabRow = HBox(10 * k);
+        col.AddChild(new MText { K = k, Text = L("STATS", "ESTADÍSTICAS"), Font = UiTheme.HudWide, Px = 11.5f, Color = UiTheme.Faint, Delay = 0.08f });
+        col.AddChild(Spacer(0, 6 * k));
+        col.AddChild(new MText { K = k, Text = L("Career", "Trayectoria"), Font = UiTheme.Light, Px = 56, Delay = 0.12f });
+        col.AddChild(Spacer(0, 6 * k));
+        col.AddChild(new MText
+        {
+            K = k, Font = UiTheme.Body, Px = 15, Color = UiTheme.Dim, Delay = 0.16f,
+            Text = L("Your runs per drill and tier. Scores are only comparable within a tier.",
+                     "Tus partidas por ejercicio y nivel. Las puntuaciones solo son comparables dentro de un nivel."),
+        });
+        col.AddChild(Spacer(0, 22 * k));
+
+        // totals: plain numbers over faint labels, like the reaction screen's quiet figures
+        summary = new DrawBox { OnDraw = DrawSummary, CustomMinimumSize = new Vector2(0, 52 * k) };
+        col.AddChild(summary);
+        col.AddChild(Spacer(0, 10 * k));
+
+        // tier tabs: recoloured text with an accent underline on the selected one (no boxes)
+        var tabRow = HBox(28 * k);
         foreach (var t in Difficulty.Tiers) AddTab(tabRow, t.Id, t.Name.ToUpperInvariant(), t.Ranks);
-        if (legacy) AddTab(tabRow, -1, "LEGACY", Loc.Spanish ? "partidas antiguas Fácil/Normal/Difícil" : "old Easy/Normal/Hard runs");
+        if (legacy) AddTab(tabRow, -1, "LEGACY", L("old Easy/Normal/Hard runs", "partidas antiguas Fácil/Normal/Difícil"));
         col.AddChild(tabRow);
+        col.AddChild(Spacer(0, 20 * k));
 
-        var panel = new VPanel { K = k, Pad = 18, SizeFlagsVertical = SizeFlags.ExpandFill };
-        col.AddChild(panel);
-        var pv = VBox(4 * k);
-        panel.AddChild(pv);
-        pv.AddChild(new StatsHeaderRow { K = k, CustomMinimumSize = new Vector2(0, 34 * k) });
+        col.AddChild(new StatsHeaderRow { K = k, CustomMinimumSize = new Vector2(0, 26 * k) });
+        col.AddChild(new MRule { Delay = 0.2f });
         var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, SizeFlagsVertical = SizeFlags.ExpandFill };
-        pv.AddChild(scroll);
-        table = VBox(4 * k);
+        col.AddChild(scroll);
+        table = VBox(0);
         table.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         scroll.AddChild(table);
         FillTable();
@@ -106,17 +113,17 @@ public partial class StatsScreen : ScreenBase
         // move the count into the tooltip until there is room for it.
         if (narrow && tier < 0) sub = Loc.Spanish ? "Fácil/Normal/Difícil" : "Easy/Normal/Hard";
         string subLine = narrow ? sub : $"{sub} · {runText}";
-        var b = new VButton
+        var b = new StatsTierTab
         {
-            Kind = VButton.Look.Select, K = K, Label = name, Sub = subLine, Emblem = tier >= 0 ? tier : -1,
-            FontPx = 21, SubPx = 12.5f, CustomMinimumSize = new Vector2(0, 62 * K), SizeFlagsHorizontal = SizeFlags.ExpandFill,
-            Selected = selTier == tier, TooltipText = $"{name} · {sub} · {runText}",
+            K = K, Label = name, Sub = subLine, IsSel = selTier == tier,
+            Delay = 0.18f + tabs.Count * Mn.Stagger,
+            CustomMinimumSize = new Vector2(0, 52 * K), SizeFlagsHorizontal = SizeFlags.ExpandFill,
+            TooltipText = $"{name} · {sub} · {runText}",
         };
         b.Pressed += () =>
         {
             selTier = tier;
-            foreach (var t in tabs) t.SetSelected(false);
-            b.SetSelected(true);
+            foreach (var t in tabs) t.SetSel(t == b);
             FillTable();
             summary?.QueueRedraw();
         };
@@ -128,11 +135,19 @@ public partial class StatsScreen : ScreenBase
     {
         if (table == null) return;
         foreach (var c in table.GetChildren()) { table.RemoveChild(c); c.QueueFree(); }
+        // Group once per fill instead of rescanning every run for every row.
+        var byKey = new Dictionary<string, List<RunRecord>>(StringComparer.Ordinal);
+        foreach (var r in Main.I.Stats.Runs)
+        {
+            if (selTier < 0 ? r.Tier >= 0 : r.Tier != selTier) continue;
+            if (!byKey.TryGetValue(r.Mode ?? "", out var l)) byKey[r.Mode ?? ""] = l = new List<RunRecord>();
+            l.Add(r);
+        }
         int i = 0;
         foreach (var (m, label) in Rows())
         {
-            var runs = Main.I.Stats.For(m.Key).Where(r => selTier < 0 ? r.Tier < 0 : r.Tier == selTier).ToList();
-            table.AddChild(new StatsRow(m, runs) { Label = label, K = K, Legacy = selTier < 0, Stripe = i++ % 2 == 0, CustomMinimumSize = new Vector2(0, 58 * K) });
+            var runs = byKey.TryGetValue(m.Key, out var l) ? l : new List<RunRecord>();
+            table.AddChild(new StatsRow(m, runs) { Label = label, K = K, Legacy = selTier < 0, Stripe = i++ % 2 == 0, CustomMinimumSize = new Vector2(0, 64 * K) });
         }
     }
 
@@ -176,35 +191,61 @@ public partial class StatsScreen : ScreenBase
             (Loc.Spanish ? "MEJOR INSIGNIA" : "BEST BADGE", badges >= 0 ? Difficulty.Tiers[badges].Name.ToUpperInvariant() : "—", UiTheme.TierColor(badges)),
         };
         float cw = d.Size.X / items.Length, cy = d.Size.Y / 2;
-        int vs = UiTheme.Fs(30, k), ls = UiTheme.Fs(11, k);
+        int vs = UiTheme.Fs(24, k), ls = UiTheme.Fs(10.5f, k);
         for (int i = 0; i < items.Length; i++)
         {
             float cx = cw * (i + 0.5f);
-            Gfx.TextC(d, UiTheme.Display, items[i].V, cx, cy + 4 * k, vs, items[i].C);
-            Gfx.TextC(d, UiTheme.HudWide, items[i].L, cx, cy + 24 * k, ls, UiTheme.Dim);
-            if (i > 0) d.DrawRect(new Rect2(cw * i, cy - 26 * k, 1, 52 * k), new Color(UiTheme.Text, 0.1f));
+            Gfx.TextC(d, UiTheme.Hud, items[i].V, cx, Gfx.Mid(cy - 11 * k, vs), vs, items[i].C);
+            Gfx.TextC(d, UiTheme.HudWide, items[i].L, cx, Gfx.Mid(cy + 15 * k, ls), ls, UiTheme.Faint);
+        }
+    }
+
+    /// <summary>Minimal tier tab: bright name, faint rank range underneath, accent underline when selected.</summary>
+    public partial class StatsTierTab : MButtonBase
+    {
+        public string Label = "";
+        public string Sub = "";
+        public bool IsSel;
+        public void SetSel(bool v) { IsSel = v; QueueRedraw(); }
+
+        public override void _Draw()
+        {
+            if (!BeginDraw()) return;
+            float k = K, w = Size.X, hgt = Size.Y;
+            if (Hover > 0.01f) DrawRect(new Rect2(0, hgt * (0.5f - 0.3f * Hover), Mathf.Max(1.5f, 2 * k), hgt * 0.6f * Hover), Mn.A(UiTheme.Accent, Hover));
+            int ns = UiTheme.Fs(15, k), ss = UiTheme.Fs(11.5f, k);
+            var col = IsSel ? UiTheme.Text : UiTheme.Dim.Lerp(UiTheme.Text, Hover);
+            float x0 = 14 * k + 6 * k * Hover;
+            DrawString(UiTheme.HudWide, new Vector2(x0, Gfx.Mid(hgt * 0.5f - 11 * k, ns)), Label, HorizontalAlignment.Left, -1, ns, col);
+            DrawString(UiTheme.Body, new Vector2(x0, Gfx.Mid(hgt * 0.5f + 13 * k, ss)), Sub, HorizontalAlignment.Left, -1, ss, UiTheme.Faint);
+            float line = IsSel ? 1f : Hover;
+            if (line > 0.01f)
+                DrawRect(new Rect2(x0, hgt - Mathf.Max(1.5f, 2 * k), (w - x0 - 8 * k) * line, Mathf.Max(1.5f, 2 * k)),
+                    Mn.A(UiTheme.Accent, IsSel ? 0.9f : 0.55f * line));
         }
     }
 }
 
-/// <summary>Column captions of the stats table.</summary>
+/// <summary>Column captions of the stats table, in the reaction screen's faint small-cap style.</summary>
 public partial class StatsHeaderRow : Control
 {
     public float K = 1f;
+    float t;
     public StatsHeaderRow() => MouseFilter = MouseFilterEnum.Ignore;
+    public override void _Process(double delta) { if (t < 1.2f) { t += (float)delta; QueueRedraw(); } }
 
     public override void _Draw()
     {
-        float k = K, pad = 16 * k, w = Size.X - pad * 2, cy = Size.Y / 2;
-        int fs = UiTheme.Fs(12, k);
+        float r = Mn.Reveal(t, 0.18f);
+        float k = K, w = Size.X;
+        int fs = UiTheme.Fs(10.5f, k);
         var heads = StatsScreen.Heads;
         for (int i = 0; i < heads.Length; i++)
         {
-            float x = pad + StatsScreen.Cols[i] * w;
+            float x = w * StatsScreen.Cols[i] + (i == 0 ? 14 * k : 0);
             float cw = (i + 1 < StatsScreen.Cols.Length ? StatsScreen.Cols[i + 1] : 1f) * w - StatsScreen.Cols[i] * w - 8 * k;
-            Gfx.TextFit(this, UiTheme.HudWide, heads[i], x, Gfx.Mid(cy, fs), fs, UiTheme.Dim, cw);
+            Gfx.TextFit(this, UiTheme.HudWide, heads[i], x, Gfx.Mid(Size.Y / 2, fs), fs, Mn.A(UiTheme.Faint, r), cw);
         }
-        DrawRect(new Rect2(0, Size.Y - 1, Size.X, 1), new Color(UiTheme.Text, 0.12f));
     }
 }
 
@@ -224,10 +265,17 @@ public partial class StatsRow : Control
     public string? Label;
     float hover;
 
+    bool hoverWanted;
+
     public StatsRow(TrainingMode m, List<RunRecord> list)
     {
         mode = m;
         MouseFilter = MouseFilterEnum.Pass;
+        // Signal-driven hover: with ~130 rows polling the mouse in _Process, just opening Stats burned a
+        // visible share of every frame. Processing only runs while the hover value is animating.
+        MouseEntered += () => { hoverWanted = true; SetProcess(true); };
+        MouseExited += () => { hoverWanted = false; SetProcess(true); };
+        SetProcess(false);
         runs = list.Count;
         badge = list.Select(r => r.Badge).DefaultIfEmpty(-1).Max();
         spark = list.TakeLast(20).Select(r => (float)r.Score).ToList();
@@ -243,22 +291,25 @@ public partial class StatsRow : Control
 
     public override void _Process(double delta)
     {
-        float t = GetGlobalRect().HasPoint(GetGlobalMousePosition()) ? 1f : 0f;
-        if (hover != t) { hover = Mathf.MoveToward(hover, t, (float)delta * 8f); QueueRedraw(); }
+        float t = hoverWanted ? 1f : 0f;
+        hover = Mathf.MoveToward(hover, t, (float)delta * 8f);
+        QueueRedraw();
+        if (hover == t) SetProcess(false);
     }
 
     public override void _Draw()
     {
-        float k = K, pad = 16 * k, w = Size.X - pad * 2, cy = Size.Y / 2;
-        var r = new Rect2(Vector2.Zero, Size);
-        DrawRect(r, new Color(1, 1, 1, (Stripe ? 0.03f : 0.012f) + 0.03f * hover));
-        DrawRect(new Rect2(0, 0, 3 * k, Size.Y), new Color(MenuCardColor(), 0.35f + 0.65f * hover));
-        float X(int c) => pad + StatsScreen.Cols[c] * w;
+        float k = K, w = Size.X, hgt = Size.Y, cy = hgt * 0.42f;
+        if (hover > 0.01f) DrawRect(new Rect2(0, 0, w, hgt), new Color(1, 1, 1, 0.03f * hover));
+        DrawRect(new Rect2(0, hgt * (0.5f - 0.3f * hover), Mathf.Max(1.5f, 2 * k), hgt * 0.6f * hover), Mn.A(UiTheme.Accent, hover));
+        DrawRect(new Rect2(0, hgt - 1, w, 1), UiTheme.Line);
+        float X(int c) => w * StatsScreen.Cols[c];
         float ColW(int c) => (c + 1 < StatsScreen.Cols.Length ? StatsScreen.Cols[c + 1] : 1f) * w - StatsScreen.Cols[c] * w - 10 * k;
 
         int ns = UiTheme.Fs(22, k), cs = UiTheme.Fs(11, k), vs = UiTheme.Fs(22, k);
-        Gfx.TextFit(this, UiTheme.Light, (Label ?? mode.Name).ToUpperInvariant(), X(0), Gfx.Mid(cy - 8 * k, ns), ns, UiTheme.Text, ColW(0));
-        Gfx.Text(this, UiTheme.HudWide, mode.Category.ToUpperInvariant(), X(0), Gfx.Mid(cy + 13 * k, cs), cs, ModeCard.CategoryColor(mode.Category));
+        float x0 = 14 * k + 6 * k * hover;
+        Gfx.TextFit(this, UiTheme.Light, (Label ?? mode.Name).ToUpperInvariant(), x0, Gfx.Mid(cy - 8 * k, ns), ns, UiTheme.Text, ColW(0));
+        Gfx.Text(this, UiTheme.HudWide, mode.Category.ToUpperInvariant(), x0, Gfx.Mid(cy + 13 * k, cs), cs, UiTheme.Faint);
 
         if (runs == 0)
         {
@@ -266,11 +317,11 @@ public partial class StatsRow : Control
             Gfx.Text(this, UiTheme.Body, Loc.Spanish ? "Aún no jugado en este nivel" : "Not played at this tier yet", X(1), Gfx.Mid(cy, fs), fs, UiTheme.Faint);
             return;
         }
-        Gfx.Text(this, UiTheme.Hud, Loc.Score(runs), X(1), Gfx.Mid(cy, vs), vs, UiTheme.Text);
-        Gfx.Text(this, UiTheme.Hud, best, X(2), Gfx.Mid(cy, vs), vs, UiTheme.Good);
-        Gfx.Text(this, UiTheme.Hud, avg10, X(3), Gfx.Mid(cy, vs), vs, UiTheme.Text);
-        Gfx.Text(this, UiTheme.Hud, acc, X(4), Gfx.Mid(cy, vs), vs, UiTheme.Text);
-        Gfx.Text(this, UiTheme.Hud, kill, X(5), Gfx.Mid(cy, vs), vs, UiTheme.Text);
+        Gfx.Text(this, UiTheme.Hud, Loc.Score(runs), X(1), Gfx.Mid(cy, vs), vs, UiTheme.TextSoft);
+        Gfx.Text(this, UiTheme.Hud, best, X(2), Gfx.Mid(cy, vs), vs, UiTheme.Text);
+        Gfx.Text(this, UiTheme.Hud, avg10, X(3), Gfx.Mid(cy, vs), vs, UiTheme.TextSoft);
+        Gfx.Text(this, UiTheme.Hud, acc, X(4), Gfx.Mid(cy, vs), vs, UiTheme.TextSoft);
+        Gfx.Text(this, UiTheme.Hud, kill, X(5), Gfx.Mid(cy, vs), vs, UiTheme.TextSoft);
 
         float er = 12 * k;
         RankEmblem.Draw(this, new Vector2(X(6) + er, cy), er, badge, badge >= 0 ? 1f : 0.6f);
@@ -281,9 +332,21 @@ public partial class StatsRow : Control
         Gfx.TextFit(this, UiTheme.HudWide, badgeText, X(6) + er * 2 + 8 * k, Gfx.Mid(cy, bs), bs,
             UiTheme.TierColor(badge), ColW(6) - er * 2 - 8 * k);
 
-        var sr = new Rect2(X(7), cy - 16 * k, Size.X - pad - X(7), 30 * k);
-        Sparkline.Draw(this, sr, spark, k, UiTheme.Accent);
+        DrawHistory(new Rect2(X(7), hgt * 0.22f, w - X(7) - 14 * k, hgt * 0.5f));
     }
 
-    Color MenuCardColor() => ModeCard.CategoryColor(mode.Category);
+    /// <summary>Last scores as a quiet line (higher is better here); the best run is a dot in the accent.</summary>
+    void DrawHistory(Rect2 r)
+    {
+        float k = K;
+        DrawRect(new Rect2(r.Position.X, r.End.Y, r.Size.X, 1), new Color(1, 1, 1, 0.06f));
+        if (spark.Count == 0) return;
+        float lo = spark.Min(), hi = spark.Max(), span = Mathf.Max(8f, hi - lo);
+        Vector2 P(int i) => new(spark.Count == 1 ? r.GetCenter().X : r.Position.X + i * r.Size.X / (spark.Count - 1),
+                                r.End.Y - (spark[i] - lo) / span * r.Size.Y);
+        for (int i = 1; i < spark.Count; i++) DrawLine(P(i - 1), P(i), Mn.A(UiTheme.TextSoft, 0.8f), Mathf.Max(1.2f, 1.5f * k), true);
+        int best = spark.IndexOf(hi);
+        DrawCircle(P(best), 3.2f * k, UiTheme.Accent);
+        DrawCircle(P(spark.Count - 1), 2.4f * k, UiTheme.Text);
+    }
 }

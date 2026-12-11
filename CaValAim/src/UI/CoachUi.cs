@@ -675,13 +675,12 @@ public partial class SkillRow : BaseButton
             };
             rated += $"\n{how} {since} ({(tr >= 0 ? "+" : "")}{tr / 0.5f:0.0} {(Loc.Spanish ? "rangos" : "ranks")})";
         }
-        TooltipText = $"{CoachSkills.Name(Skill)}: {CoachSkills.About(Skill)}\n{rated}";
-        if (!Rated && drill != null)
-        {
-            MouseDefaultCursorShape = CursorShape.PointingHand;
-            MouseEntered += UiTheme.HoverSound;
-            Pressed += () => { UiTheme.ClickSound(); CoachData.StartDrill(drill); };
-        }
+        TooltipText = $"{CoachSkills.Name(Skill)}: {CoachSkills.About(Skill)}\n{rated}\n"
+            + (Loc.Spanish ? "Haz clic para ver solo los ejercicios de esta habilidad" : "Click to see only this skill's drills");
+        // Every skill row opens its own drill list (rated or not): only exercises that train this skill.
+        MouseDefaultCursorShape = CursorShape.PointingHand;
+        MouseEntered += UiTheme.HoverSound;
+        Pressed += () => { UiTheme.ClickSound(); Main.I.ShowSkillDrills(Skill); };
     }
 
     public override void _Process(double delta)

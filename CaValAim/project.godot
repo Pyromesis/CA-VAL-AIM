@@ -11,7 +11,7 @@ config/name="CA-VAL-AIM"
 config/use_custom_user_dir=true
 config/custom_user_dir_name="Godot/app_userdata/CA-VAL-AIM"
 config/description="Aim, movement and utility trainer that copies your Valorant settings."
-config/version="2.20.0"
+config/version="2.21.0"
 run/main_scene="res://Main.tscn"
 config/features=PackedStringArray("4.7", "C#", "Forward Plus")
 config/icon="res://icon.png"
@@ -26,6 +26,12 @@ window/size/viewport_height=1080
 window/vsync/vsync_mode=0
 window/energy_saving/keep_screen_on=true
 
+[audio]
+
+; Preferred output latency (default 15 ms): our mix graph is tiny (synthesized SFX only), so 6 ms lowers
+; shoot/hit-to-sound delay without audible crackling; the host driver still clamps to its nearest interval.
+driver/output_latency=6
+
 [dotnet]
 
 project/assembly_name="CaValAim"
@@ -37,6 +43,10 @@ buffering/agile_event_flushing=true
 [rendering]
 
 renderer/rendering_method="forward_plus"
+; Double buffering (2 swapchain images instead of the default 3): one fewer frame in flight = lower latency.
+; Our drills run at several hundred FPS, far above any refresh rate, so the double-buffer halving risk
+; (framerate dropping to multiples when refresh can't be held) does not apply in practice.
+rendering_device/vsync/swapchain_image_count=2
 ; Startup fallback chain for PCs without a working Vulkan driver (old iGPUs, VMs, remote desktop); all Godot
 ; defaults, kept explicit: Vulkan -> Direct3D 12 -> OpenGL 3.3 (Compatibility) -> ANGLE (OpenGL ES on Direct3D 11).
 rendering_device/driver.windows="vulkan"

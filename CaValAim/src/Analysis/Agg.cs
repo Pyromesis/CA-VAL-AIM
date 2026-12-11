@@ -62,7 +62,7 @@ static class Agg
         ["head.fsh_pct"] = "head.n_first", ["head.tc_ms"] = "head.n_hit", ["head.nc"] = "head.n_hit",
         ["speed.tier"] = "speed.n", ["speed.score_min"] = "speed.n",
         ["track.reacq_ms"] = "track.reversals", ["track.overrun_deg"] = "track.reversals", ["track.overrun_r"] = "track.reversals", ["track.overrun_excess_deg"] = "track.reversals",
-        ["sens.over_pct"] = "sens.over", ["sens.under_deg"] = "sens.under",
+        ["sens.over_pct"] = "sens.over", ["sens.under_deg"] = "sens.under", ["sens.bias_r"] = "sens.n", ["flick.bias_r"] = "flick.n_still",
         ["xhair.below_pct"] = "xhair.n", ["xhair.on_head_pct"] = "xhair.nh", ["xhair.err_deg"] = "xhair.nh", ["xhair.h_deg"] = "xhair.nh",
         ["move.moving_speed"] = "move.moving", ["move.stop_ms"] = "move.stops", ["move.counter_pct"] = "move.stops",
         ["move.moving_shot_pct"] = "move.shots", ["move.early_shot_pct"] = "move.shots",

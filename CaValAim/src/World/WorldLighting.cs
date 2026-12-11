@@ -15,9 +15,10 @@ public static class WorldLighting
     public static void Build(Node3D root, Theme th, int q, Aabb bounds, float? yawOverride = null)
     {
         q = Math.Clamp(q, 0, 3);
+        int mood = Math.Clamp(Main.I?.Settings.MapMood ?? 0, 0, 3);
         var sky = new Sky
         {
-            SkyMaterial = SkyMaterial(th),
+            SkyMaterial = SkyMaterial(th, mood),
             RadianceSize = q >= 2 ? Sky.RadianceSizeEnum.Size256 : Sky.RadianceSizeEnum.Size128,
             ProcessMode = Sky.ProcessModeEnum.Quality,
         };
@@ -104,6 +105,7 @@ public static class WorldLighting
             env.AmbientLightColor = new Color(0.55f, 0.62f, 0.72f);
             env.ReflectedLightSource = Godot.Environment.ReflectionSource.Disabled;
         }
+        if (mood > 0) ApplyMood(env, sun, mood);
         root.AddChild(new WorldEnvironment { Name = "Env", Environment = env });
         root.AddChild(sun);
 
@@ -113,19 +115,62 @@ public static class WorldLighting
         root.TreeEntered += () => ApplyViewport(root.GetViewport(), q);
     }
 
-    static ShaderMaterial SkyMaterial(Theme th)
+    /// <summary>Player-chosen lighting mood over the map's own theme (Settings → Map lighting):
+    /// 1 day (brighter), 2 dusk (warm low sun), 3 night (moonlight, dark fog, lamps pop through glow).</summary>
+    static void ApplyMood(Godot.Environment env, DirectionalLight3D sun, int mood)
     {
-        string key = $"{th.Hdri}|{th.SkyTint}|{th.SkySaturation}|{th.SkyEnergy}|{th.Ground}";
+        switch (mood)
+        {
+            case 1:
+                sun.LightEnergy *= 1.15f;
+                env.AmbientLightEnergy *= 1.1f;
+                env.TonemapExposure *= 1.05f;
+                env.FogDensity *= 0.8f;
+                break;
+            case 2:
+                sun.LightColor = sun.LightColor.Lerp(new Color(1f, 0.62f, 0.38f), 0.55f);
+                sun.LightEnergy *= 0.8f;
+                env.AmbientLightEnergy *= 0.7f;
+                env.FogLightColor = env.FogLightColor.Lerp(new Color(0.98f, 0.72f, 0.52f), 0.5f);
+                env.FogDensity *= 1.25f;
+                env.AdjustmentSaturation *= 1.15f;
+                env.AdjustmentBrightness *= 0.97f;
+                break;
+            case 3:
+                sun.LightColor = sun.LightColor.Lerp(new Color(0.55f, 0.68f, 1f), 0.65f);
+                sun.LightEnergy *= 0.15f;
+                env.AmbientLightEnergy *= 0.28f;
+                env.TonemapExposure *= 0.85f;
+                env.FogLightColor = env.FogLightColor.Lerp(new Color(0.08f, 0.10f, 0.16f), 0.7f);
+                env.FogDensity *= 1.7f;
+                env.GlowIntensity *= 1.4f;
+                env.AdjustmentSaturation *= 0.9f;
+                env.AdjustmentBrightness *= 0.9f;
+                break;
+        }
+    }
+
+    static ShaderMaterial SkyMaterial(Theme th, int mood)
+    {
+        string key = $"{th.Hdri}|{th.SkyTint}|{th.SkySaturation}|{th.SkyEnergy}|{th.Ground}|m{mood}";
         if (skyCache.TryGetValue(key, out var m)) return m;
         m = new ShaderMaterial { Shader = SurfaceLib.SkyShader };
         m.SetShaderParameter("panorama", GD.Load<Texture2D>($"res://assets/hdri/{th.Hdri}.hdr"));
-        m.SetShaderParameter("exposure", th.SkyEnergy);
+        float skyExp = mood switch { 1 => 1.05f, 2 => 0.7f, 3 => 0.22f, _ => 1f };
+        float skySat = mood switch { 1 => 1.05f, 2 => 1.15f, 3 => 0.85f, _ => 1f };
+        Color tint = mood switch
+        {
+            2 => th.SkyTint.Lerp(new Color(1f, 0.8f, 0.62f), 0.3f),
+            3 => th.SkyTint.Lerp(new Color(0.16f, 0.20f, 0.32f), 0.75f),
+            _ => th.SkyTint,
+        };
+        m.SetShaderParameter("exposure", th.SkyEnergy * skyExp);
         m.SetShaderParameter("clamp_lum", 4.5f);
-        m.SetShaderParameter("saturation", th.SkySaturation);
-        m.SetShaderParameter("tint", th.SkyTint);
+        m.SetShaderParameter("saturation", th.SkySaturation * skySat);
+        m.SetShaderParameter("tint", tint);
         m.SetShaderParameter("ground_color", th.Ground);
         m.SetShaderParameter("ground_energy", 1.0f);
-        m.SetShaderParameter("sun_energy", 30f);
+        m.SetShaderParameter("sun_energy", 30f * skyExp);
         m.SetShaderParameter("sun_glow", 1.2f);
         skyCache[key] = m;
         return m;

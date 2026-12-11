@@ -16,8 +16,12 @@ public partial class MenuScreen : ScreenBase
     /// <summary>Category of the per-agent drills: listed on the Agents screen, not in the menu library.</summary>
     public const string AgentsCategory = "Agents";
 
+    /// <summary>The generic aim-only mode ("other games" in the menu's Games selector).</summary>
+    static bool AimOnlyNow => Main.I?.AimOnly == true;
+
     readonly List<(Func<TrainingMode> Make, TrainingMode Info)> modes =
-        ModeRegistry.All.Select(f => (Make: f, Info: f())).Where(m => m.Info.Category != AgentsCategory).ToList();
+        ModeRegistry.All.Select(f => (Make: f, Info: f()))
+            .Where(m => m.Info.Category != AgentsCategory && (!AimOnlyNow || TrainingCatalog.IsAimOnly(m.Info))).ToList();
     readonly List<(MDrillRow Row, TrainingMode Info, string Category, string Section, string Description, string SearchText)> rows = new();
     readonly Dictionary<(string Mode, int Tier), int> bests = new();
     readonly HashSet<string> playedModes = new();
@@ -179,7 +183,7 @@ public partial class MenuScreen : ScreenBase
 
     static string L(string en, string es) => Loc.Spanish ? es : en;
 
-    IEnumerable<string> Categories() => new[] { "ALL" }.Concat(TrainingCatalog.Sections);
+    IEnumerable<string> Categories() => new[] { "ALL" }.Concat(TrainingCatalog.Sections.Where(s => !AimOnlyNow || s != "Tactical"));
 
     // ---------------- header ----------------
 
@@ -265,6 +269,30 @@ public partial class MenuScreen : ScreenBase
         left.AddChild(coachHint);
         UpdateCoachHint();
 
+        // Games selector: VALORANT shows the full library; OTHER GAMES hides everything Valorant-specific
+        // (tactical/movement/utility/agent content, maps, deathmatch) and lists only generic aim drills.
+        left.AddChild(Caption(L("GAMES", "JUEGOS"), 0.2f));
+        var games = new MSegment
+        {
+            K = k, Px = 12.5f, Gap = 22, Delay = 0.22f, RawLabels = true,
+            Options = new[] { "VALORANT", L("OTHER GAMES", "OTROS JUEGOS") },
+            Tips = new[]
+            {
+                L("Full library: aim, Valorant execution, agents and deathmatch", "Biblioteca completa: aim, ejecución en Valorant, agentes y deathmatch"),
+                L("Generic aim only: flicking, tracking, micro and reflex — no VALORANT content, no movement drills",
+                    "Solo aim genérico: flicks, tracking, micro y reflejos, sin contenido de VALORANT ni ejercicios de movimiento"),
+            },
+            Selected = AimOnlyNow ? 1 : 0,
+        };
+        games.Changed = i =>
+        {
+            Main.I.Settings.TrainingGame = i == 0 ? "valorant" : "other";
+            Main.I.Settings.Save();
+            Main.I.ShowMenu();
+        };
+        left.AddChild(games);
+        left.AddChild(Spacer(0, 4 * k));
+
         left.AddChild(Spacer(0, 14 * k));
         var actions = new HFlowContainer();
         actions.AddThemeConstantOverride("h_separation", (int)(12 * k));
@@ -282,16 +310,18 @@ public partial class MenuScreen : ScreenBase
         }
         ActionButton(L("GUIDED PRACTICE", "PRÁCTICA GUIADA"), Main.I.ShowPractice, true,
             L("Coach feedback between rounds", "Correcciones del coach entre rondas"));
-        ActionButton(L("START LOCK-IN", "CALENTAMIENTO"), Main.I.ShowLockIn, false,
-            L("A 12-minute warmup before ranked", "Calentamiento de 12 minutos antes de competitiva"));
+        if (!AimOnlyNow)
+            ActionButton(L("START LOCK-IN", "CALENTAMIENTO"), Main.I.ShowLockIn, false,
+                L("A 12-minute warmup before ranked", "Calentamiento de 12 minutos antes de competitiva"));
         ActionButton(L("ACADEMY", "ACADEMIA"), Main.I.ShowAcademy, false,
             L("Aim techniques step by step, a drill for each and credited video guides", "Técnicas de aim paso a paso, un ejercicio para cada una y guías en vídeo con sus autores"));
-        ActionButton(L("MECHANICS", "MECÁNICAS"), Main.I.ShowMechanics, false,
-            L("Counter-strafe, peeks, angle clearing, firing and reaction with measurable drills", "Counter-strafe, peeks, limpieza de ángulos, disparo y reacción con ejercicios medibles"));
+        if (!AimOnlyNow)
+            ActionButton(L("MECHANICS", "MECÁNICAS"), Main.I.ShowMechanics, false,
+                L("Counter-strafe, peeks, angle clearing, firing and reaction with measurable drills", "Counter-strafe, peeks, limpieza de ángulos, disparo y reacción con ejercicios medibles"));
         left.AddChild(actions);
 
         // One click back into the last drill played (same tier, map and settings), without the preview.
-        if (!string.IsNullOrEmpty(summary.LastMode) && ModeRegistry.Find(summary.LastMode) is { } again)
+        if (!string.IsNullOrEmpty(summary.LastMode) && modes.Any(m => m.Info.Key == summary.LastMode) && ModeRegistry.Find(summary.LastMode) is { } again)
         {
             left.AddChild(Spacer(0, 10 * k));
             var link = new MLink
@@ -313,11 +343,11 @@ public partial class MenuScreen : ScreenBase
             link.Pressed += go;
             shortcuts.AddChild(link);
         }
-        Shortcut(L("ROUTINES", "RUTINAS"), Main.I.ShowRoutines);
+        if (!AimOnlyNow) Shortcut(L("ROUTINES", "RUTINAS"), Main.I.ShowRoutines);
         Shortcut(L("PLAYLISTS", "LISTAS"), Main.I.ShowPlaylists);
         Shortcut(L("TASK STUDIO", "CREAR TAREAS"), Main.I.ShowTaskStudio);
         Shortcut(L("FAVORITES", "FAVORITOS"), () => Main.I.ShowScreen(new FavoritesScreen()));
-        Shortcut(L("AGENTS", "AGENTES"), Main.I.ShowAgents);
+        if (!AimOnlyNow) Shortcut(L("AGENTS", "AGENTES"), Main.I.ShowAgents);
         Shortcut("COACH", Main.I.ShowProfile);
         Shortcut(L("SENSITIVITY", "SENSIBILIDAD"), Main.I.ShowSensitivity);
         Shortcut(L("CONVERTER", "CONVERTIDOR"), Main.I.ShowSensitivityConverter);
@@ -364,7 +394,9 @@ public partial class MenuScreen : ScreenBase
         string map = MapSelector.NameOf(Main.I.MapKey);
         string map2 = map.Length > 1 ? map[0] + map[1..].ToLowerInvariant() : map;
         string tier = Loc.T(Difficulty.Get(Main.I.Tier).Name);
-        string s = $"{map2}  ·  {tier}  ·  {modes.Count} {L("drills", "ejercicios")}";
+        string s = AimOnlyNow
+            ? $"{L("Aim only", "Solo aim")}  ·  {tier}  ·  {modes.Count} {L("drills", "ejercicios")}"
+            : $"{map2}  ·  {tier}  ·  {modes.Count} {L("drills", "ejercicios")}";
         if (summary.Last != null && !string.IsNullOrEmpty(summary.LastMode))
             s += Loc.Spanish ? $"  ·  último: {LastModeLabel()}" : $"  ·  last: {LastModeLabel()}";
         return s;
@@ -479,9 +511,12 @@ public partial class MenuScreen : ScreenBase
         var tabs = new MSegment
         {
             K = K, Px = 12f, Gap = 18, Delay = 0.18f, RawLabels = true,
-            Options = new[] { L("TRAINING SETUP", "CONFIGURACIÓN"), L("DEATHMATCH", "COMBATE A MUERTE") },
-            Selected = setupTab,
+            Options = AimOnlyNow
+                ? new[] { L("TRAINING SETUP", "CONFIGURACIÓN") }
+                : new[] { L("TRAINING SETUP", "CONFIGURACIÓN"), L("DEATHMATCH", "COMBATE A MUERTE") },
+            Selected = AimOnlyNow ? 0 : setupTab,
         };
+        if (AimOnlyNow) setupTab = 0;
         void Select(int tab)
         {
             if (setupTab == tab && setup.Visible != match.Visible) return;
@@ -500,7 +535,7 @@ public partial class MenuScreen : ScreenBase
         panel.AddChild(setup);
         panel.AddChild(match);
         BuildTrainingSetup(setup);
-        BuildDeathmatch(match, 0.2f);
+        if (!AimOnlyNow) BuildDeathmatch(match, 0.2f);
         Select(setupTab);
     }
 
@@ -523,35 +558,42 @@ public partial class MenuScreen : ScreenBase
         tierNote = new MText { K = k, Font = UiTheme.Body, Px = 13, Color = UiTheme.Dim, Delay = d + 0.06f, Text = TierNote() };
         right.AddChild(tierNote);
 
-        right.AddChild(Spacer(0, 26 * k));
-        d += 0.06f;
-        right.AddChild(Caption("MAP", d));
-        right.AddChild(Spacer(0, 4 * k));
-        mapSel = new MMapSelector(this, k) { SizeFlagsHorizontal = SizeFlags.ShrinkBegin, Delay = d + 0.03f };
-        mapSel.Changed = () => { if (subLine != null) { subLine.Text = SubText(); subLine.QueueRedraw(); } };
-        right.AddChild(mapSel);
-
-        right.AddChild(Spacer(0, 20 * k));
-        d += 0.05f;
-        var weaponHead = HBox(0);
-        var weaponCap = Caption(L("WEAPON", "ARMA"), d);
-        weaponCap.SizeFlagsHorizontal = SizeFlags.ExpandFill;
-        weaponHead.AddChild(weaponCap);
-        weaponHead.AddChild(new MText
+        if (!AimOnlyNow)
         {
-            K = k, Text = L("every drill", "cada ejercicio"), Font = UiTheme.Body, Px = 12, Color = UiTheme.Faint,
-            Delay = d, Align = HorizontalAlignment.Right, CustomMinimumSize = new Vector2(160 * k, 20 * k),
-        });
-        right.AddChild(weaponHead);
-        right.AddChild(Spacer(0, 2 * k));
-        weaponSel = new MWeaponSelector(this, k) { SizeFlagsHorizontal = SizeFlags.ShrinkBegin, Delay = d + 0.02f };
-        right.AddChild(weaponSel);
+            right.AddChild(Spacer(0, 26 * k));
+            d += 0.06f;
+            right.AddChild(Caption("MAP", d));
+            right.AddChild(Spacer(0, 4 * k));
+            mapSel = new MMapSelector(this, k) { SizeFlagsHorizontal = SizeFlags.ShrinkBegin, Delay = d + 0.03f };
+            mapSel.Changed = () => { if (subLine != null) { subLine.Text = SubText(); subLine.QueueRedraw(); } };
+            right.AddChild(mapSel);
+        }
+
+        if (!AimOnlyNow)
+        {
+            right.AddChild(Spacer(0, 20 * k));
+            d += 0.05f;
+            var weaponHead = HBox(0);
+            var weaponCap = Caption(L("WEAPON", "ARMA"), d);
+            weaponCap.SizeFlagsHorizontal = SizeFlags.ExpandFill;
+            weaponHead.AddChild(weaponCap);
+            weaponHead.AddChild(new MText
+            {
+                K = k, Text = L("every drill", "cada ejercicio"), Font = UiTheme.Body, Px = 12, Color = UiTheme.Faint,
+                Delay = d, Align = HorizontalAlignment.Right, CustomMinimumSize = new Vector2(160 * k, 20 * k),
+            });
+            right.AddChild(weaponHead);
+            right.AddChild(Spacer(0, 2 * k));
+            weaponSel = new MWeaponSelector(this, k) { SizeFlagsHorizontal = SizeFlags.ShrinkBegin, Delay = d + 0.02f };
+            right.AddChild(weaponSel);
+        }
 
         // the Lock-In match-log card ("How did your first match go?") takes the setup's place when it is due
         matchSlot = VBox(0);
         right.AddChild(Spacer(0, 26 * k));
         right.AddChild(matchSlot);
-        FillMatchSlot();
+        if (AimOnlyNow) matchSlot.Visible = false; // the match log is VALORANT ranked context
+        else FillMatchSlot();
         if (!matchSlot.Visible) BuildSetup(right, d + 0.12f);
     }
 

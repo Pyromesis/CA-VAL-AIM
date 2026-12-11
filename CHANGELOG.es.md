@@ -1,6 +1,27 @@
 # Cambios
 
-## [Unreleased]
+## [Sin publicar]
+
+## [2.21.0] - 2026-12-11
+
+### Añadido
+
+- **Selector de juegos en el menú principal (VALORANT / OTROS JUEGOS).** Al elegir OTROS JUEGOS se oculta todo lo propio de VALORANT (ejercicios tácticos/peek/spray, mapas, armas, deathmatch, agentes, rutinas) y solo quedan ejercicios genéricos de aim sin movimiento del jugador (flicks, tracking, micro, reflejos, reacción), para jugadores que vienen de otros shooters.
+- **Las habilidades abren solo sus ejercicios.** Al hacer clic en una habilidad del perfil del ENTRENADOR (Flick, Precisión, Tracking, Reacción, Colocación, Control de ráfaga, Movimiento, Utilidad) se abre una pantalla solo con los ejercicios que entrenan esa habilidad, los curados primero.
+- **Modo de iluminación del mapa y colores personalizados de paredes y suelo** (Ajustes → Vídeo): ambiente de Día / Atardecer / Noche (o el propio del mapa) para todos los mapas, más selectores de tinte de paredes y suelo (blanco = colores propios del mapa) que también tiñen el arte real de los mapas.
+- **Informe de investigación de latencia** (`reports/Latencia mínima en Godot Windows.md`): presupuesto cuantificado de entrada a fotón y palancas ordenadas, con fuentes de Godot/Windows/NVIDIA.
+
+### Cambiado
+
+- **Pantalla de Estadísticas rediseñada** con el mismo lenguaje minimalista que Tiempos de reacción (fondo plano, enlaces discretos, titular grande y fino, filas con hairlines) y más rápida al abrir (hover por señales, lista de modos en caché, partidas agrupadas en una pasada).
+- **Todas las pantallas restantes comparten el diseño minimalista**: fondo plano, titulares finos y enlaces de cabecera discretos en vez del botón rojo VOLVER (Ajustes, Entrenador, Sensibilidad, Agentes, Academia, Crear tareas, Convertidor, Preparación, Práctica guiada).
+- **Presentación de latencia mínima**: FPS sin tope con cualquier ajuste de VSync (Mailbox ya no se capa al refresco, combinación medida como ~1 frame en cola más judder), swapchain de doble buffer (2 imágenes), latencia de salida de audio 15 → 6 ms, telemetría grabada a los 240 Hz nativos del análisis en vez de en cada frame sin cap, y prioridad de proceso AboveNormal.
+
+### Corregido
+
+- **El entrenador de sensibilidad ahora sí puede recomendar.** Su señal principal solo contaba sobrepasos frente a cortos, así que un reparto ~50/50 lo dejaba en «mantén» para siempre por muchos datos que hubiera. Ahora también lee el sesgo medio de aterrizaje (cuánto se pasa o se queda corto del centro, en radios de objetivo) de todas las familias de ejercicios, más una señal de gain absoluto que funciona con partidas ya grabadas.
+- **Todos los ejercicios alimentan el análisis de sensibilidad**: los ejercicios fuera de la categoría Sensibilidad (reacción, spray, cursos, armas) ahora aportan evidencia direccional del primer disparo, y las partidas de todas las secciones cuentan para el perfil global.
+- **Juntas de panel de los muros del blockout eliminadas** (las rayas verticales y la franja añadidas antes se veían como defectos).
 
 ## [2.20.0] - 2026-12-10
 

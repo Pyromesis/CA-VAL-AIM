@@ -37,11 +37,41 @@ static class SensAdvisor
         if (!m.ContainsKey("flick.n_over") && off > 0) O = (N(m, "flick.overshoot_share") * N(m, "flick.n_off") + N(m, "sens.over")) / off;
         float cO = Conf(off, 30);
         float attempts = N(m, "flick.n_still") + N(m, "sens.n");
-        if (!float.IsNaN(O) && cO >= 0.5f && (attempts == 0 || off >= .15f * attempts))
-            s.Add(new Signal("H1", Clip((O - Math.Clamp(O, .40f, .60f)) / .25f), 0.30f, cO,
-                O >= 0.4f ? F($"{O * 100:0}% of your off-target flicks overshoot")
-                : O < 0.005f ? "none of your off-target flicks overshoot (they all stop short)"
-                : F($"only {O * 100:0}% of your off-target flicks overshoot (most stop short)")));
+        // Magnitude evidence: mean signed landing error in target radii. A 50/50 over/under count split can still
+        // land systematically past (or short of) centre when the overshoots are far and the undershoots are near.
+        float biasN = N(m, "sens.n") + N(m, "flick.n_still");
+        float biasR = biasN > 0
+            ? (N(m, "sens.bias_r") * N(m, "sens.n") + N(m, "flick.bias_r") * N(m, "flick.n_still")) / biasN
+            : float.NaN;
+        float cB = Conf(biasN, 30);
+        float hMag = float.IsNaN(biasR) ? float.NaN : Clip((biasR - Math.Clamp(biasR, -0.15f, 0.15f)) / 0.85f);
+        bool countOk = !float.IsNaN(O) && cO >= 0.5f && (attempts == 0 || off >= .15f * attempts);
+        bool magOk = !float.IsNaN(hMag) && cB >= 0.5f;
+        if (countOk || magOk)
+        {
+            float hCount = countOk ? Clip((O - Math.Clamp(O, .40f, .60f)) / .25f) : 0f;
+            float h1 = countOk && magOk ? 0.35f * hCount + 0.65f * hMag : countOk ? hCount : hMag;
+            string words = countOk
+                ? (O >= 0.4f ? F($"{O * 100:0}% of your off-target flicks overshoot")
+                    : O < 0.005f ? "none of your off-target flicks overshoot (they all stop short)"
+                    : F($"only {O * 100:0}% of your off-target flicks overshoot (most stop short)"))
+                : biasR > 0 ? "your flicks land past the centre on average" : "your flicks stop short of the centre on average";
+            if (magOk && MathF.Abs(hMag) >= MathF.Abs(hCount))
+                words += biasR > 0 ? F($", by {biasR:0.0} target radii on average") : F($", by {-biasR:0.0} target radii on average");
+            s.Add(new Signal("H1", h1, 0.30f, countOk && magOk ? Math.Max(cO, cB) : countOk ? cO : cB, words));
+        }
+
+        // Absolute gain: how far the primary flick travels versus the distance to the target (1 = lands on it).
+        // Unlike H4 (small vs wide flicks) this reads the systematic bias itself, including on older runs.
+        float gain = V(m, "flick.gain"), cGain = Conf(N(m, "flick.n_still"), 30);
+        if (!float.IsNaN(gain) && cGain >= 0.5f && gain < 2f)
+        {
+            float hGain = gain > 1.02f ? Clip((gain - 1.02f) / 0.08f) : gain < 0.98f ? Clip((gain - 0.98f) / 0.08f) : 0f;
+            s.Add(new Signal("H6", hGain, 0.20f, cGain,
+                gain > 1.02f ? F($"your flicks travel {gain * 100:0}% of the way to the target on average")
+                : gain < 0.98f ? F($"your flicks travel only {gain * 100:0}% of the way to the target on average")
+                : F($"your flicks travel {gain * 100:0}% of the way to the target on average")));
+        }
 
         bool head = N(m, "head.n_hit") >= 5;
         float nc = head ? V(m, "head.nc") : V(m, "flick.nc"), cNc = Conf(head ? N(m, "head.n_hit") : N(m, "flick.n_hit"), 30);
@@ -74,7 +104,7 @@ static class SensAdvisor
         var sig = Signals(m, refTier);
         if (sig.Count == 0) return (float.NaN, 0, 0, sig);
         float h = sig.Sum(x => x.W * x.H), c = sig.Average(x => x.C);
-        if (!sig.Any(x => (x.Key is "H1" or "H4" or "H5") && MathF.Abs(x.H) >= .2f)) h = 0;
+        if (!sig.Any(x => (x.Key is "H1" or "H4" or "H5" or "H6") && MathF.Abs(x.H) >= .2f)) h = 0;
         else h = Clip(h / Math.Max(.55f, sig.Sum(x => x.W)));
         return (-0.18f * h * c, h, c, sig);
     }
@@ -142,7 +172,11 @@ static class SensAdvisor
         string dir = sNew < currentSens ? "lower" : "higher";
 
         int agree = sessDeltas.Count(d => MathF.Sign(d) == MathF.Sign(total));
-        if (agree < 2)
+        // A single long session with very strong aggregate evidence (high confidence over many flicks) may
+        // recommend on its own; otherwise two agreeing sessions remain the gate.
+        bool strongSingle = agree >= 1 && cbar >= 0.75f
+            && N(agg, "sens.n") + N(agg, "flick.n_still") + N(agg, "flick.n_off") >= 60;
+        if (agree < 2 && !strongSingle)
         {
             string lean = F($"Leaning {dir}: {sNew:0.000} ({pct:+0;-0}%, {cmNew:0.0} cm/360).{why}");
             return new SensAdvice(currentSens, dpi, currentSens, cm, cm, "keep",

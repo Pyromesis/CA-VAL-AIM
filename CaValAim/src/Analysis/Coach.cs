@@ -182,7 +182,7 @@ public static class Coach
             }
             if (r.Mode == CrosshairFinderKey) continue; // crosshair changes mid-run: no skill data
             var m = r.Metrics;
-            if ((m == null || m.GetValueOrDefault("analysis.version") < 3) && !string.IsNullOrEmpty(r.TelemetryFile) && analysed < 10 && File.Exists(r.TelemetryFile))
+            if ((m == null || m.GetValueOrDefault("analysis.version") < 4) && !string.IsNullOrEmpty(r.TelemetryFile) && analysed < 10 && File.Exists(r.TelemetryFile))
             {
                 m = FromFile(r.TelemetryFile!) ?? m; // bounded: ≈10–40 ms per file, cached
                 analysed++;
@@ -218,7 +218,7 @@ public static class Coach
             return new SensAdvisor.RunInfo(r.When, segment.GetValueOrDefault("sens"), segment, r.Context, r.Section);
         }).Where(r => r.Sens > 0 && r.M.GetValueOrDefault("context.dpi") == dpi
             && r.M.GetValueOrDefault("weapon.changed") == 0 && r.M.GetValueOrDefault("recoil.changed") == 0).ToList();
-        var globalRuns = sensRuns.Where(r => sectionSens == null || !sectionSens.ContainsKey(r.Section)).ToList();
+        var globalRuns = sensRuns; // every section's runs feed the global analysis; per-section candidates below are a breakdown, not a partition
         p.Sens = SensAdvisor.Advise(globalRuns, currentSens, dpi, a.RefTier, finder);
         p.SensLab = SensLab.Build(globalRuns, currentSens, dpi, a.RefTier);
         if (sectionSens != null)

@@ -39,8 +39,11 @@ public partial class AcademyScreen : ScreenBase
         if (back != null) back(); else Main.I.ShowMenu();
     }
 
+    protected override bool AnimatedBackdrop => false;
+
     protected override void Build()
     {
+        AddChild(new MinimalBackdrop());
         var page = VBox(18 * K);
         var root = Margins(page, 70 * K, 42 * K, 70 * K, 36 * K);
         root.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
@@ -65,7 +68,7 @@ public partial class AcademyScreen : ScreenBase
             list.AddChild(b);
         }
         list.AddChild(Spacer(0, 10 * K));
-        list.AddChild(Btn(L("VOLVER", "BACK"), VButton.Look.Ghost, Back, 290, 42, 15));
+        list.AddChild(HeadLink(L("← MENÚ", "← BACK"), Back));
 
         // ---- the selected lesson ----
         var scroll = new ScrollContainer { HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, SizeFlagsHorizontal = SizeFlags.ExpandFill };

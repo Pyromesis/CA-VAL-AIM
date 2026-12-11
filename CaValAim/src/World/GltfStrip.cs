@@ -54,7 +54,10 @@ static class GltfStrip
     };
 
     static readonly Dictionary<string, Entry> byName = Palette.ToDictionary(e => e.Name, StringComparer.Ordinal);
+    static readonly Dictionary<string, P> classByName = Palette.Select((e, i) => (e.Name, (P)i)).ToDictionary(x => x.Name, x => x.Item2, StringComparer.Ordinal);
     static readonly Dictionary<string, StandardMaterial3D> cache = new(StringComparer.Ordinal);
+
+    static Color Mul(Color c, Color m) => new(Mathf.Min(1f, c.R * m.R), Mathf.Min(1f, c.G * m.G), Mathf.Min(1f, c.B * m.B), c.A);
 
     public static bool IsPaletteName(string name) => byName.ContainsKey(name) || TryTinted(name, out _, out _);
 
@@ -78,14 +81,21 @@ static class GltfStrip
         return true;
     }
 
-    /// <summary>Shared Godot material for a palette name (one resource per name for the whole map set).</summary>
+    /// <summary>Shared Godot material for a palette name (one resource per name for the whole map set).
+    /// The player's custom wall/floor tints (Settings) multiply the Wall/Stone and Floor classes;
+    /// the tint is part of the cache key so a changed setting takes effect on the next map load.</summary>
     public static StandardMaterial3D? Material(string name)
     {
-        if (cache.TryGetValue(name, out var cached)) return cached;
+        var (wallTint, floorTint) = Themes.CustomTints();
+        string key = $"{name}|{(int)(wallTint.R * 255)}.{(int)(wallTint.G * 255)}.{(int)(wallTint.B * 255)}|{(int)(floorTint.R * 255)}.{(int)(floorTint.G * 255)}.{(int)(floorTint.B * 255)}";
+        if (cache.TryGetValue(key, out var cached)) return cached;
         Color albedo;
-        if (byName.TryGetValue(name, out Entry? e)) albedo = e.Color;
-        else if (TryTinted(name, out e, out albedo)) { }
+        P cls;
+        if (byName.TryGetValue(name, out Entry? e)) { albedo = e.Color; cls = classByName[name]; }
+        else if (TryTinted(name, out e, out albedo)) cls = classByName[e.Name];
         else return null;
+        if (cls == P.Floor) albedo = Mul(albedo, floorTint);
+        else if (cls is P.Wall or P.Stone) albedo = Mul(albedo, wallTint);
         bool transparent = e.Alpha < 1f;
         var m = new StandardMaterial3D
         {
@@ -105,7 +115,7 @@ static class GltfStrip
             m.Emission = new Color(albedo.R, albedo.G, albedo.B);
             m.EmissionEnergyMultiplier = e.Emission;
         }
-        return cache[name] = m;
+        return cache[key] = m;
     }
 
     static readonly HashSet<string> StructuralMaterialWords = new(StringComparer.Ordinal)

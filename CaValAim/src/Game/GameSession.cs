@@ -318,6 +318,7 @@ public partial class GameSession : Node3D, IGame
         Record = null;
         Review = null;
         frameDx = frameDy = 0;
+        lastFrameT = -99f;
         lastStopCount = 0;
         hasFocusPrev = false; lastFocusId = 0;
         viewmodel = null;
@@ -802,9 +803,15 @@ public partial class GameSession : Node3D, IGame
     float AngularRadius(Vector3 p, float r) => Mathf.RadToDeg(Mathf.Atan2(r, Mathf.Max(0.1f, View.Eye.DistanceTo(p))));
 
     float lastRecordedSens;
+    float lastFrameT = -99f;
 
     void RecordFrame()
     {
+        // Telemetry is analysed at a uniform 240 Hz (Dsp.Fs): at uncapped frame rates (>240 fps) recording every
+        // frame only adds allocations and trig to the hot loop (frame-time jitter = input latency variance).
+        // Mouse counts keep accumulating into the next recorded sample, so nothing is lost.
+        if (Now - lastFrameT < 1f / 240f) return;
+        lastFrameT = Now;
         if (Mode.Key is not ("sensfinder" or "xhairfinder") && CurrentSens != lastRecordedSens)
         {
             Telemetry.Events.Add(new TelemetryEvent(Now, "sens_changed", lastRecordedSens, CurrentSens));
