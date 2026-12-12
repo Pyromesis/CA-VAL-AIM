@@ -396,9 +396,13 @@ public partial class GameSession : Node3D, IGame
         lastRecordedSens = Telemetry.Sens;
         bool liveCues = GuidedPractice || Main.I.Settings.LiveCoach;
         bool searchWanted = Main.I.Settings.LiveSensitivityEnabled && CanSearchSensitivity;
-        Live = !Demo && !CoachSuspended && SensComparisonTrial == null && (liveCues || searchWanted)
-            && Mode.Key is not ("sensfinder" or "xhairfinder") ? new Analysis.LiveCoach(Telemetry, Mode.Key, Mode.Movement)
-            { CoachTipsEnabled = liveCues } : null;
+        // In suspended sessions (routines / unscored warm-up) the coach may still be created for the search
+        // alone (cues silenced) so the search works in every exercise, playlist step and routine step that
+        // does not externally shift the sensitivity; telemetry is then recorded only for that evidence.
+        bool wantLive = !Demo && SensComparisonTrial == null && Mode.Key is not ("sensfinder" or "xhairfinder")
+            && ((liveCues && !CoachSuspended) || searchWanted);
+        Live = wantLive ? new Analysis.LiveCoach(Telemetry, Mode.Key, Mode.Movement)
+            { CoachTipsEnabled = liveCues && !CoachSuspended } : null;
         if (Main.I.Settings.LiveSensitivityEnabled && CanSearchSensitivity) StartSensitivitySearch();
         replay = Demo || CoachSuspended ? null : StartReplay(extras); // before Begin: it spawns the first bots / targets
         Mode.Begin(this);
@@ -789,6 +793,7 @@ public partial class GameSession : Node3D, IGame
             RecordFrame();
             feedbackCounter?.Update(Telemetry);
         }
+        else if (SensSearch is { Active: true }) RecordFrame(); // search evidence only; the run still saves as warm-up
         UpdateLiveCoach();
         if (Main.I.Dev && Adaptive != null && Mode.SupportsAdaptive && (int)(Now / 10f) != (int)((Now - dt) / 10f))
             Log.Info($"[adapt] t={Now:0} {Adaptive}"); // dev: the staircase every 10 s
@@ -875,7 +880,7 @@ public partial class GameSession : Node3D, IGame
 
     public void Event(string kind, float a = 0, float b = 0)
     {
-        if (!CoachSuspended) Telemetry.Events.Add(new TelemetryEvent(Now, kind, a, b));
+        if (!CoachSuspended || SensSearch is { Active: true }) Telemetry.Events.Add(new TelemetryEvent(Now, kind, a, b));
     }
 
     void Bullet(Vector3 dir, bool accurate)
@@ -913,7 +918,7 @@ public partial class GameSession : Node3D, IGame
     void RecordShot(AimFocus? focus, Vector3 eye, Vector3 dir, HitZone zone, bool accurate)
     {
         if (zone == HitZone.None && focus != null && Mode.Key != "sensfinder") Play2D("miss", .46f);
-        if (CoachSuspended) return;
+        if (CoachSuspended && SensSearch is not { Active: true }) return;
         var shot = new ShotSample
         {
             T = Now, Yaw = Mathf.RadToDeg(Mathf.Atan2(dir.X, -dir.Z)), Pitch = Mathf.RadToDeg(Mathf.Asin(Mathf.Clamp(dir.Y, -1, 1))),
@@ -1389,10 +1394,19 @@ public partial class GameSession : Node3D, IGame
     public string SensSection { get; private set; } = "";
     public float CurrentSens => TrialSens ?? Main.I.SensFor(SensSection);
     public Analysis.LiveSensitivity? SensSearch { get; private set; }
-    public bool CanSearchSensitivity => !Demo && !CoachSuspended && !FreePlay && !Mode.Movement && SessionSens == null
-        && OnFinished == null && SensitivityProfiles.Supports(SensSection)
-        && (RunAnalysis.Base(Mode.Key) is "flick" or "flickx" or "spider" or "gridshot" or "microshot" or "microx" or "reflex")
-        && Mode.SimKind != "track" && RunAnalysis.StaticTargetMode(Mode.Key);
+    /// <summary>An external sensitivity shift is in charge of this session (a routine sens-shifter step, a
+    /// playlist task with a sens multiplier ≠ ×1, an A/B comparison round): the search must not fight it.
+    /// A playlist ×1 step sets SessionSens to the plain sens, which is not a shift.</summary>
+    bool SensShiftedExternally => SessionSens is { } ss
+        && !SensLab.SameSens(ss, Main.I.SensFor(SensSection)) && !SensLab.SameSens(ss, Main.I.Sens);
+
+    /// <summary>The search works in every drill context (any exercise, playlist, routine step, free play,
+    /// tracking or movement drill) unless an external sens shift or an A/B comparison owns the session, or
+    /// the drill has no measurable aim at all (the finders run their own search). Evidence quality is handled
+    /// where it is collected: drills whose shots cannot measure aim simply produce no adjustments.</summary>
+    public bool CanSearchSensitivity => !Demo && SensComparisonTrial == null && !SensShiftedExternally
+        && SensitivityProfiles.Supports(SensSection)
+        && Mode.Key is not ("sensfinder" or "xhairfinder");
 
     public void ToggleSensitivitySearch()
     {

@@ -248,7 +248,7 @@ public partial class Main : Node
         {
             // Dev fixtures can share an initial random seed across simulated players.
             int? fixtureSeed = Dev && int.TryParse(CmdLine.DevAfter("--seed"), out int seed) ? seed : null;
-            SetScreen(new GameSession(make) { ComparisonSeed = fixtureSeed });
+            SetScreen(new GameSession(make) { ComparisonSeed = fixtureSeed, FreePlay = Dev && args.Contains("--freeplay") });
         } // dev "--mode": straight in, as the automated checks expect
         else if (updating) SetScreen(new UpdatingScreen());
         else if (!Settings.OnboardingCompleted && (Settings.IsNew && !Dev || Dev && args.Contains("--onboarding")))

@@ -62,7 +62,9 @@ public sealed class LiveCoach
             nextCheck = now + 3;
         }
         if (Current != null && now - Current.At > Show) Current = null;
-        if (stableSensitivity && (staticDrill || botDrill)) PollFlicks(now);
+        // Flick evidence also polls while a sensitivity search is active in tracking/reaction drills: the
+        // search must work in every exercise, and its fallback first-shot evidence covers moving targets.
+        if (stableSensitivity && (staticDrill || botDrill || SensitivitySearchSince != null)) PollFlicks(now);
         if (!stableSensitivity) flick = null;
         if (!CoachTipsEnabled) return; // search-only coach: telemetry evidence, no cues
         if (now < nextCheck) return;
@@ -89,6 +91,10 @@ public sealed class LiveCoach
     FlickCounts? flick;
     System.Threading.Tasks.Task<FlickCounts>? flickTask;
     float nextFlickAt = 4f;
+    // Trials/shots already emitted as search evidence by earlier polls (worker-only access, polls never overlap):
+    // each poll emits only NEW attempts, and LiveSensitivity accumulates them until an adjustment fires.
+    readonly HashSet<(int, double)> countedEvidence = new();
+    float lastEvidenceAt = -99f;
 
     /// <summary>Collects a finished analysis and, every few seconds, starts the next one on a copy of the recent
     /// telemetry (the lists keep growing on the main thread, so the worker never touches them).</summary>
@@ -123,6 +129,8 @@ public sealed class LiveCoach
         while (ei > 0 && tel.Events[ei - 1].T >= from) ei--;
         for (; ei < tel.Events.Count; ei++) snap.Events.Add(tel.Events[ei]);
         float at = now;
+        float evFrom = Math.Max(lastEvidenceAt, searchFrom);
+        lastEvidenceAt = at;
         flickTask = System.Threading.Tasks.Task.Run(() =>
         {
             int flicks = 0, over = 0, under = 0;
@@ -152,6 +160,7 @@ public sealed class LiveCoach
                             || Math.Abs(shot.T - r.TShot) > .001f || !shot.Accurate || shot.Speed > .25f
                             || !RunAnalysis.CleanAimSample(p, r, requireQuietWeapon: false)) continue;
                         first.Remove(r.TrialId);
+                        if (!countedEvidence.Add((r.TrialId, Math.Round(r.TeP, 1)))) continue; // already emitted by an earlier poll
                         attempts++;
                         biasSum += r.S / Math.Max(0.05f, r.R);
                         // Primary ending past/short counts even when a correction then hits: that bias is
@@ -163,11 +172,58 @@ public sealed class LiveCoach
                         if (r.Over && along > shot.FocusRadius) overMiss++;
                         else if (r.Under && along < -shot.FocusRadius) underMiss++;
                     }
+                    // Tracking fallback: no discrete first shot exists while holding fire on a moving target.
+                    // The evidence is where the crosshair sits relative to the target along its travel
+                    // direction (TargetVx): consistently ahead = overshooting lead, consistently behind =
+                    // trailing (sens too low to keep up). Frame counts are subsampled to shot-like rates.
+                    if (attempts == 0 && search && trackingDrill)
+                    {
+                        int fi2 = 0;
+                        foreach (var f in snap.Frames)
+                        {
+                            if (++fi2 % 6 != 0) continue;
+                            if (f.FocusId == 0 || f.FocusRadius <= 0 || MathF.Abs(f.TargetVx) < 0.5f) continue;
+                            if (!countedEvidence.Add((f.FocusId, Math.Round(f.T, 1)))) continue;
+                            float r = Math.Max(0.05f, f.FocusRadius);
+                            float along = -MathF.Sign(f.TargetVx) * f.FocusYaw;
+                            attempts++;
+                            biasSum += along / r;
+                            if (along > r) overMiss++;
+                            else if (along < -r) underMiss++;
+                        }
+                    }
+                    // Fallback for drills the trial path cannot count (other moving-target or movement drills):
+                    // first accurate shot at each focused target, scored along the direction the crosshair had
+                    // to travel when the target was first focused, while that direction is still fresh.
+                    // Movement shots are inaccurate by construction and filter themselves out.
+                    if (attempts == 0 && search)
+                    {
+                        var firstFocus = new Dictionary<int, FrameSample>();
+                        foreach (var f in snap.Frames)
+                            if (f.FocusId != 0 && !firstFocus.ContainsKey(f.FocusId)) firstFocus[f.FocusId] = f;
+                        foreach (var shot in snap.Shots.Where(s => s.FocusId != 0 && s.Accurate && s.Speed < .25f
+                                     && s.FocusRadius > 0 && s.T >= evidenceFrom)
+                                 .GroupBy(s => s.FocusId).Select(g => g.First()))
+                        {
+                            if (!firstFocus.TryGetValue(shot.FocusId, out var f0)) continue;
+                            if (shot.T - f0.T > 1.5f) continue;
+                            float a = MathF.Sqrt(f0.FocusYaw * f0.FocusYaw + f0.FocusPitch * f0.FocusPitch);
+                            float r = Math.Max(0.05f, shot.FocusRadius);
+                            if (a < Math.Max(0.2f, 1.5f * r)) continue;
+                            float along = (f0.FocusYaw * shot.ErrYaw + f0.FocusPitch * shot.ErrPitch) / a;
+                            if (!countedEvidence.Add((shot.FocusId, Math.Round(shot.T, 1)))) continue;
+                            attempts++;
+                            biasSum += along / r;
+                            if (shot.Hit) { hits++; continue; }
+                            if (along > r) overMiss++;
+                            else if (along < -r) underMiss++;
+                        }
+                    }
                 }
             }
             catch { /* a partial window the analysis can't read: no cue this time */ }
             LiveSensitivity.Evidence? evidence = search
-                ? new(evidenceFrom, at, attempts, hits, overMiss, underMiss, overPrim, underPrim,
+                ? new(evFrom, at, attempts, hits, overMiss, underMiss, overPrim, underPrim,
                     attempts > 0 ? biasSum / attempts : 0) : null;
             return new FlickCounts(flicks, over, under, over > 0 ? overDeg / over : 0,
                 over > 0 ? 100f * overPct / over : 0, over > 0 ? overR / over : 0,

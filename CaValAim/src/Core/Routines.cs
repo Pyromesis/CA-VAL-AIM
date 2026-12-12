@@ -146,7 +146,9 @@ public sealed class Routine
         {
             var step = Steps[i];
             if (!includeOptional && step.Optional) continue;
-            if (step.Drill.Length == 0 || ModeRegistry.Find(step.Drill) == null) continue;
+            if (step.Drill.Length == 0 || ModeRegistry.Find(step.Drill) is not { } make) continue;
+            // Aim-only mode ("other games"): routines stay available, but only their generic aim steps play.
+            if (Main.I?.AimOnly == true && !TrainingCatalog.IsAimOnly(make())) continue;
             foreach (var run in step.Runs)
             {
                 p.Modes.Add(step.Drill);
@@ -176,7 +178,8 @@ public sealed class Routine
         if (run < 0) return null;
         foreach (var step in Steps)
         {
-            if (step.Drill.Length == 0 || ModeRegistry.Find(step.Drill) == null) continue;
+            if (step.Drill.Length == 0 || ModeRegistry.Find(step.Drill) is not { } make) continue;
+            if (Main.I?.AimOnly == true && !TrainingCatalog.IsAimOnly(make())) continue;
             if (run < step.Runs.Count) return step;
             run -= step.Runs.Count;
         }

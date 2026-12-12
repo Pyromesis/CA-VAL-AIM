@@ -662,10 +662,11 @@ public static class CoachCli
             }
             Check($"category A/B measures repeated gain for {section}", test.Winner);
         }
-        var search = new LiveSensitivity(.30f, 0);
+        var mixedSearch = new LiveSensitivity(.30f, 0);
         Check("live sensitivity ignores mixed or mostly successful windows",
-            !search.TryAdjust(new(1, 9, 12, 5, 3, 4), 9)
-            && !search.TryAdjust(new(1, 10, 24, 20, 4, 0), 10));
+            !mixedSearch.TryAdjust(new(1, 9, 12, 5, 3, 4), 9)
+            && !mixedSearch.TryAdjust(new(1, 10, 24, 20, 4, 0), 10));
+        var search = new LiveSensitivity(.30f, 0);
         Check("live sensitivity raises after clean short misses",
             search.TryAdjust(new(1, 12, 12, 4, 0, 8), 12) && search.Candidate > search.Baseline);
         float raised = search.Candidate;
@@ -690,6 +691,10 @@ public static class CoachCli
         var primMixed = new LiveSensitivity(.30f, 0);
         Check("live sensitivity ignores mixed primaries",
             !primMixed.TryAdjust(new(1, 9, 15, 13, 1, 1, 3, 3), 9));
+        var slowSearch = new LiveSensitivity(.30f, 0);
+        Check("live sensitivity accumulates slow evidence across polls",
+            !slowSearch.TryAdjust(new(1, 9, 3, 1, 0, 2), 9)
+            && slowSearch.TryAdjust(new(9, 18, 3, 1, 0, 2), 18) && slowSearch.Candidate > .30f);
         var magSearch = new LiveSensitivity(.30f, 0);
         Check("live sensitivity steps by measured bias magnitude",
             magSearch.TryAdjust(new(1, 9, 12, 4, 8, 0, 0, 0, 1.5f), 9) && magSearch.Candidate <= .30f * .95f);

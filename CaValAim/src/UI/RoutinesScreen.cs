@@ -270,9 +270,14 @@ public partial class RoutinesScreen : ScreenBase
 
     // ---------------- ROUTINES ----------------
 
+    /// <summary>In aim-only mode ("other games") only generic-aim steps are listed/playable; routines stay
+    /// available with their aim steps, routines without any are hidden.</summary>
+    bool AimStepVisible(RoutineStep s) => !Main.I.AimOnly
+        || (s.Drill.Length > 0 && ModeRegistry.Find(s.Drill) is { } make && TrainingCatalog.IsAimOnly(make()));
+
     void BuildRoutines(VBoxContainer body, float k)
     {
-        var all = RoutineLibrary.Routines;
+        var all = RoutineLibrary.Routines.Where(r => !Main.I.AimOnly || r.Steps.Any(AimStepVisible)).ToList();
         if (DevRoutine is { Length: > 0 } devRoutine)
         {
             DevRoutine = null;
@@ -654,7 +659,8 @@ public partial class RoutinesScreen : ScreenBase
         right.AddChild(Spacer(0, 5 * k));
 
         right.AddChild(new RoutineStepHeader { K = k, CustomMinimumSize = new Vector2(0, 22 * k) });
-        if (stepIndex < 0 || stepIndex >= r.Steps.Count) stepIndex = 0;
+        if (stepIndex < 0 || stepIndex >= r.Steps.Count || !AimStepVisible(r.Steps[stepIndex]))
+            stepIndex = Math.Max(0, Enumerable.Range(0, r.Steps.Count).FirstOrDefault(i => AimStepVisible(r.Steps[i]), 0));
         var scroll = new ScrollContainer
         {
             SizeFlagsVertical = SizeFlags.ExpandFill,
@@ -667,6 +673,7 @@ public partial class RoutinesScreen : ScreenBase
 
         for (int i = 0; i < r.Steps.Count; i++)
         {
+            if (!AimStepVisible(r.Steps[i])) continue;
             int at = i;
             var row = new RoutineStepRow(r.Steps[i], i, k)
             {

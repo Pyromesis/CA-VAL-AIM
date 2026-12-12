@@ -170,6 +170,28 @@ static class GameplayChecks
             && UI.SkillDrillsScreen.DrillsFor(Skill.Tracking, aimOnly: true).Count > 0,
             "aim-only skill lists drop Valorant-only skills but keep tracking");
 
+        // Routines stay available in aim-only mode, filtered to generic aim steps (incl. Lock-In plans).
+        string prevGame = Main.I.Settings.TrainingGame;
+        try
+        {
+            Main.I.Settings.TrainingGame = "other";
+            bool anyRoutine = false;
+            foreach (var routine in Core.RoutineLibrary.All)
+            {
+                var pl = routine.ToPlaylist(out _);
+                if (pl.Modes.Count > 0) anyRoutine = true;
+                foreach (string key in pl.Modes)
+                    Check(Modes.TrainingCatalog.IsAimOnly(Modes.ModeRegistry.Find(key)!()),
+                        $"aim-only routines: {routine.Id} only plays aim steps");
+            }
+            var plan = Warmup.WarmupPlan.Build(Warmup.WarmupPresets.All.First(p => p.Key == "standard"),
+                Warmup.ShiftMode.Off, Warmup.WarmupPresets.DefaultShiftPct, .3f, false);
+            Check(anyRoutine && plan.Steps.Count > 0
+                && plan.Steps.All(s => Modes.TrainingCatalog.IsAimOnly(Modes.ModeRegistry.Find(s.Mode)!())),
+                "aim-only routines: library routines and Lock-In plans keep only aim steps (no deathmatch/tactical)");
+        }
+        finally { Main.I.Settings.TrainingGame = prevGame; }
+
         // Drills without flick trials (reaction, spray, ...) still feed H1 through first-shot evidence.
         var fallbackRun = new RunTelemetry { Mode = "reaction", Tier = 1, Sens = .3f, Dpi = 800, Weapon = "Vandal", Duration = 2 };
         for (int i = 0; i < 40; i++)

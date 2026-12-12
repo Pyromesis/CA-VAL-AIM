@@ -339,8 +339,11 @@ public sealed class WarmupPlan
         for (int i = 0; i < preset.Steps.Length; i++)
         {
             var d = preset.Steps[i];
+            var mode = ModeRegistry.Find(d.Mode)?.Invoke();
+            // Aim-only mode ("other games"): the routine stays available, non-aim steps (incl. deathmatch) are skipped.
+            if (Main.I.AimOnly && mode != null && !TrainingCatalog.IsAimOnly(mode)) continue;
             WarmupDrills.Factory(d.Mode, d.Seconds, out float secs);
-            float stepSens = ModeRegistry.Find(d.Mode)?.Invoke() is { } mode
+            float stepSens = mode != null
                 ? SensitivityProfiles.Resolve(Main.I.Settings.CategorySensitivities, SensitivityProfiles.For(mode), Main.I.Settings.Dpi, baseSens)
                 : baseSens;
             if (quick) secs = d.Mode == "deathmatch" ? QuickDm : QuickStep;

@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+## [2.21.3] - 2026-12-12
+
+### Added
+
+- **Routines are available in OTHER GAMES mode too**: the Routines shortcut and Lock-In button are no longer hidden there; the routine library, routine playback and Lock-In plans are filtered to generic aim steps (tactical/peek/spray/deathmatch steps are skipped), so routines work the same in both game modes.
+
+### Changed
+
+- **The sensitivity search now works in every exercise, playlist step, routine step and free-play session.** Eligibility no longer excludes movement, tracking, free-play or coach-suspended (routine/warm-up) sessions — only an external sensitivity shift (routine shifter, playlist multiplier ≠ ×1, A/B comparison round) or the dedicated finders stop it, and those keep precedence. In routines the telemetry is recorded only for search evidence (cues stay off, runs still don't count as stats).
+
+### Fixed
+
+- **Search evidence now accumulates across polls instead of resetting every 15-second window**, so slow drills (peek pace) and short free-play cycles actually reach a conclusion; tracking drills contribute along-track lag evidence (consistently trailing the target raises the sens, leading lowers it), and other drills fall back to first-shot directional evidence.
+- **Playlist ×1 tasks no longer block the search** (their SessionSens equals the plain sens, which is not an external shift).
+
 ## [2.21.2] - 2026-12-11
 
 ### Added

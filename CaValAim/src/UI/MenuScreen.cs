@@ -320,9 +320,8 @@ public partial class MenuScreen : ScreenBase
         }
         ActionButton(L("GUIDED PRACTICE", "PRÁCTICA GUIADA"), Main.I.ShowPractice, true,
             L("Coach feedback between rounds", "Correcciones del coach entre rondas"));
-        if (!AimOnlyNow)
-            ActionButton(L("START LOCK-IN", "CALENTAMIENTO"), Main.I.ShowLockIn, false,
-                L("A 12-minute warmup before ranked", "Calentamiento de 12 minutos antes de competitiva"));
+        ActionButton(L("START LOCK-IN", "CALENTAMIENTO"), Main.I.ShowLockIn, false,
+            L("A 12-minute warmup before ranked", "Calentamiento de 12 minutos antes de competitiva"));
         ActionButton(L("ACADEMY", "ACADEMIA"), Main.I.ShowAcademy, false,
             L("Aim techniques step by step, a drill for each and credited video guides", "Técnicas de aim paso a paso, un ejercicio para cada una y guías en vídeo con sus autores"));
         if (!AimOnlyNow)
@@ -353,7 +352,7 @@ public partial class MenuScreen : ScreenBase
             link.Pressed += go;
             shortcuts.AddChild(link);
         }
-        if (!AimOnlyNow) Shortcut(L("ROUTINES", "RUTINAS"), Main.I.ShowRoutines);
+        Shortcut(L("ROUTINES", "RUTINAS"), Main.I.ShowRoutines);
         Shortcut(L("PLAYLISTS", "LISTAS"), Main.I.ShowPlaylists);
         Shortcut(L("TASK STUDIO", "CREAR TAREAS"), Main.I.ShowTaskStudio);
         Shortcut(L("FAVORITES", "FAVORITOS"), () => Main.I.ShowScreen(new FavoritesScreen()));

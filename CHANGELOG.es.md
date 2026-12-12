@@ -2,6 +2,21 @@
 
 ## [Sin publicar]
 
+## [2.21.3] - 2026-12-12
+
+### Añadido
+
+- **Las rutinas también están en el modo OTROS JUEGOS**: el acceso a Rutinas y el botón de Calentamiento (Lock-In) ya no se ocultan ahí; la biblioteca de rutinas, su reproducción y los planes Lock-In se filtran a pasos genéricos de aim (los pasos tácticos/peek/spray/deathmatch se saltan), así que las rutinas funcionan igual en ambos modos de juego.
+
+### Cambiado
+
+- **La búsqueda de sensibilidad ahora funciona en cada ejercicio, paso de playlist, paso de rutina y sesión libre.** La elegibilidad ya no excluye movimiento, tracking, free play ni sesiones con coach suspendido (rutinas/calentamiento): solo la detienen un desplazamiento externo de sensibilidad (shifter de rutina, multiplicador de playlist ≠ ×1, ronda A/B) o los buscadores dedicados, que conservan la prioridad. En rutinas la telemetría se graba solo para la evidencia de búsqueda (las indicaciones siguen apagadas y las partidas siguen sin contar como estadísticas).
+
+### Corregido
+
+- **La evidencia de búsqueda ahora se acumula entre mediciones en vez de reiniciarse cada ventana de 15 segundos**, para que los ejercicios lentos (ritmo de peek) y los ciclos cortos de juego libre lleguen a una conclusión; los ejercicios de tracking aportan evidencia de arrastre sobre la trayectoria (ir por detrás del blanco de forma consistente sube la sensibilidad; ir por delante la baja), y el resto usa la evidencia direccional del primer disparo.
+- **Las tareas de playlist con multiplicador ×1 ya no bloquean la búsqueda** (su SessionSens es la sensibilidad normal, no un desplazamiento externo).
+
 ## [2.21.2] - 2026-12-11
 
 ### Añadido
