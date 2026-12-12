@@ -12,7 +12,20 @@ public sealed record CategorySensitivity(float Value, int Dpi, bool Verified)
 public sealed record SensitivitySearchValue(float Baseline, float Candidate, int Dpi)
 {
     public bool Matches(float baseline, int dpi) => Dpi == dpi && Baseline == baseline
-        && SensitivityProfiles.Valid(Candidate) && Candidate >= baseline * .88f && Candidate <= baseline * 1.12f;
+        && SensitivityProfiles.Valid(Candidate) && Candidate >= baseline * .82f && Candidate <= baseline * 1.18f;
+
+    /// <summary>Resume the found candidate against the CURRENT baseline/DPI instead of discarding it when
+    /// either changed since it was saved (Valorant sens edited, DPI changed): the candidate is converted to
+    /// preserve cm/360 across a DPI change and clamped into the ±18% band around the new baseline.</summary>
+    public bool TryResume(float baselineNow, int dpiNow, out float candidate)
+    {
+        candidate = 0;
+        if (dpiNow <= 0 || !SensitivityProfiles.Valid(baselineNow) || !SensitivityProfiles.Valid(Candidate)) return false;
+        float converted = Dpi > 0 ? Candidate * Dpi / dpiNow : Candidate;
+        float lo = Math.Max(SensInput.Min, baselineNow * .82f), hi = Math.Min(SensInput.Max, baselineNow * 1.18f);
+        candidate = Math.Clamp(converted, lo, hi);
+        return SensitivityProfiles.Valid(candidate);
+    }
 }
 
 public readonly record struct GeneralSensitivity(float Value, int Count, int Verified, float Low, float High, int Tests);

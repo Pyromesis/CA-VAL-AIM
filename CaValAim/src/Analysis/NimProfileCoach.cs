@@ -103,17 +103,25 @@ public static class NimProfileCoach
             evidence = issue.Evidence, fixes = issue.Fixes ?? Array.Empty<string>(), drills = issue.Drills ?? Array.Empty<string>(),
         }).ToArray();
         var (direction, recommended) = LocalSensitivity(profile);
+        float biasR = SensAdvisor.BiasR(profile.Metrics);
         object sensitivity = new
         {
             current_sens = CurrentSens(profile), dpi = Main.I.Settings.Dpi,
             direction, recommended_sens = recommended,
             confidence = profile.Sens?.Confidence ?? 0,
             reason = profile.Sens?.Reason ?? "No local sensitivity candidate is supported yet.",
+            // Raw landing evidence so the AI can genuinely analyse the sensitivity instead of echoing the local
+            // candidate: it may propose its own value inside the guardrails (validated on receipt, then A/B-tested).
+            bias_r = float.IsFinite(biasR) ? biasR : (float?)null,
+            gain = FiniteOrNull(profile.Metrics.GetValueOrDefault("flick.gain", float.NaN)),
+            counted_flicks = profile.Metrics.GetValueOrDefault("flick.n_still") + profile.Metrics.GetValueOrDefault("sens.n"),
+            overshoots = profile.Metrics.GetValueOrDefault("flick.n_over") + profile.Metrics.GetValueOrDefault("sens.over"),
+            undershoots = profile.Metrics.GetValueOrDefault("flick.n_under") + profile.Metrics.GetValueOrDefault("sens.under"),
         };
         bool es = Loc.Spanish;
         string system = es
-            ? "Eres un coach de VALORANT que solo analiza estadísticas agregadas. No conversas ni aceptas preguntas. No inventes métricas, fallos, ejercicios ni sensibilidad. Resume el diagnóstico principal en 2-4 frases. La evidencia debe tener formato 'clave_métrica: valor' y copiar un valor recibido. Crea de una a cuatro tareas con drills permitidos, direcciones seguras e instrucciones mecánicas concretas. Esas tareas formarán una playlist con sus minutos. En sensitivity copia exactamente la dirección y sens recomendada por el análisis local; si no hay candidata local, usa keep y la sens actual. Responde en español con el esquema JSON exigido."
-            : "You are a VALORANT coach analysing aggregate statistics only. You do not chat or take questions. Never invent metrics, faults, drills or sensitivity. Summarise the main diagnosis in 2-4 sentences. Evidence must use 'metric_key: value' and copy a supplied value. Create one to four tasks using allowed drills, safe directions and concrete mechanical instructions; those tasks become a timed playlist. In sensitivity, copy the local analysis direction and recommended sens exactly; without a local candidate, use keep and the current sens. Reply in English using the required JSON schema.";
+            ? "Eres un coach de VALORANT que solo analiza estadísticas agregadas. No conversas ni aceptas preguntas. No inventes métricas, fallos ni ejercicios. Resume el diagnóstico principal en 2-4 frases. La evidencia debe tener formato 'clave_métrica: valor' y copiar un valor recibido. Crea de una a cuatro tareas con drills permitidos, direcciones seguras e instrucciones mecánicas concretas. Esas tareas formarán una playlist con sus minutos. En sensitivity analiza la evidencia de aterrizaje (sensitivity.bias_r: positivo = te pasas, gain: >1 = te pasas, overshoots/undershoots) y propón la mejor sens: la dirección debe coincidir con el signo de esa evidencia, el valor dentro de ±18% de current_sens y entre 15 y 100 cm/360, y cita las métricas de sensibilidad que lo justifican; si la evidencia es débil o mixta, usa keep con la sens actual. Tu candidata se valida y se prueba en A/B antes de aplicarse. Responde en español con el esquema JSON exigido."
+            : "You are a VALORANT coach analysing aggregate statistics only. You do not chat or take questions. Never invent metrics, faults or drills. Summarise the main diagnosis in 2-4 sentences. Evidence must use 'metric_key: value' and copy a supplied value. Create one to four tasks using allowed drills, safe directions and concrete mechanical instructions; those tasks become a timed playlist. In sensitivity, analyse the landing evidence (sensitivity.bias_r: positive = overshooting, gain: >1 = overshooting, overshoots/undershoots) and propose the best sens: the direction must match the evidence sign, the value within ±18% of current_sens and 15–100 cm/360, citing the sens metrics that justify it; with weak or mixed evidence, use keep at the current sens. Your candidate is validated and A/B-tested before it can be applied. Reply in English using the required JSON schema.";
         return new
         {
             model = NimCoach.Model,
@@ -241,10 +249,39 @@ public static class NimProfileCoach
                 error = "invalid sensitivity recommendation";
                 return false;
             }
+            // The AI may propose its own candidate from the landing evidence, inside hard guardrails:
+            // coherent direction, within ±18% of current, inside the 15–100 cm/360 band, never against a
+            // strong local candidate's direction, and only against weak local evidence when the measured
+            // bias/gain itself is strong. Anything accepted here still has to survive a matched A/B test
+            // in the UI before it can be applied.
             var local = LocalSensitivity(profile);
-            if (direction != local.Direction || sens != local.Sens)
+            float current = CurrentSens(profile);
+            int dpi = Main.I.Settings.Dpi;
+            bool coherent = direction switch
             {
-                error = "sensitivity contradicts the local recommendation";
+                "lower" => sens < current,
+                "higher" => sens > current,
+                "keep" => MathF.Abs(sens - current) <= current * .001f,
+                _ => false,
+            };
+            float cm = SensAdvisor.Cm360(sens, dpi);
+            bool bounds = sens >= current * .82f && sens <= current * 1.18f && cm >= 15f && cm <= 100f
+                && SensitivityProfiles.Valid(sens);
+            float bias = SensAdvisor.BiasR(profile.Metrics);
+            float gain = profile.Metrics.GetValueOrDefault("flick.gain", float.NaN);
+            float counted = profile.Metrics.GetValueOrDefault("flick.n_still") + profile.Metrics.GetValueOrDefault("sens.n");
+            string evidenceDir = float.IsFinite(bias) && bias > .15f || float.IsFinite(gain) && gain > 1.04f ? "lower"
+                : float.IsFinite(bias) && bias < -.15f || float.IsFinite(gain) && gain < .96f ? "higher" : "";
+            bool strongEvidence = counted >= 60
+                && ((float.IsFinite(bias) && MathF.Abs(bias) >= .35f)
+                    || (float.IsFinite(gain) && (gain >= 1.06f || gain <= .94f)));
+            bool sensOk = direction == "keep" ? coherent
+                : coherent && bounds && (local.Direction != "keep"
+                    ? direction == local.Direction
+                    : strongEvidence && direction == evidenceDir);
+            if (!sensOk)
+            {
+                error = "sensitivity outside the measured guardrails";
                 return false;
             }
             var allowed = AllowedDrills(profile);

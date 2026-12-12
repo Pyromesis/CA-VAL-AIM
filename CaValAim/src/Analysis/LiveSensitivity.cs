@@ -5,8 +5,10 @@ namespace CaValAim.Analysis;
 /// <summary>A bounded, temporary sensitivity experiment driven by first-shot misses.</summary>
 public sealed class LiveSensitivity(float baseline, float startedAt, float? lastCandidate = null)
 {
+    /// <param name="BiasR">Mean signed landing error over the counted attempts, in target radii
+    /// (+ past centre). 0 when only counts were measured: step sizing then falls back to count evidence.</param>
     public readonly record struct Evidence(float From, float At, int Attempts, int Hits, int Over, int Under,
-        int OverPrimary = 0, int UnderPrimary = 0);
+        int OverPrimary = 0, int UnderPrimary = 0, float BiasR = 0);
     public float Baseline { get; } = baseline;
     public float Candidate { get; private set; } = lastCandidate ?? baseline;
     public float Since { get; private set; } = startedAt;
@@ -14,6 +16,7 @@ public sealed class LiveSensitivity(float baseline, float startedAt, float? last
     public int Steps { get; private set; }
     public Evidence LastEvidence { get; private set; }
     int direction;
+    float step = .03f;
 
     public void Stop() => Active = false;
 
@@ -37,8 +40,16 @@ public sealed class LiveSensitivity(float baseline, float startedAt, float? last
             : missOk && !primOk
                 ? (e.Under > e.Over ? 1 : -1)
                 : (e.Under + e.UnderPrimary > e.Over + e.OverPrimary ? 1 : -1);
-        float step = direction != 0 && direction != next ? .015f : .03f;
-        float low = Math.Max(SensInput.Min, Baseline * .88f), high = Math.Min(SensInput.Max, Baseline * 1.12f);
+        // Step size follows the measured landing bias when there is one (a player landing a radius past centre
+        // needs a bigger move than one landing just past the edge), grows while evidence keeps pointing the
+        // same way, and shrinks permanently on every direction flip: the candidate settles onto the optimum
+        // instead of oscillating ±3% around it forever. Bounds match the coach's ±18% single-step guardrail.
+        float implied = MathF.Abs(e.BiasR) > .01f ? Math.Clamp(.02f + .05f * MathF.Abs(e.BiasR), .02f, .09f) : step;
+        if (direction != 0 && direction != next)
+            step = Math.Max(.006f, Math.Min(step * .6f, implied * .6f));
+        else
+            step = Math.Clamp(Math.Max(implied, step * 1.25f), .006f, .09f);
+        float low = Math.Max(SensInput.Min, Baseline * .82f), high = Math.Min(SensInput.Max, Baseline * 1.18f);
         float value = Math.Clamp(MathF.Round(Candidate * (1f + next * step), 4), low, high);
         if (Math.Abs(value - Candidate) < .0001f) return false;
         Candidate = value;

@@ -39,10 +39,7 @@ static class SensAdvisor
         float attempts = N(m, "flick.n_still") + N(m, "sens.n");
         // Magnitude evidence: mean signed landing error in target radii. A 50/50 over/under count split can still
         // land systematically past (or short of) centre when the overshoots are far and the undershoots are near.
-        float biasN = N(m, "sens.n") + N(m, "flick.n_still");
-        float biasR = biasN > 0
-            ? (N(m, "sens.bias_r") * N(m, "sens.n") + N(m, "flick.bias_r") * N(m, "flick.n_still")) / biasN
-            : float.NaN;
+        float biasR = BiasR(m, out float biasN);
         float cB = Conf(biasN, 30);
         float hMag = float.IsNaN(biasR) ? float.NaN : Clip((biasR - Math.Clamp(biasR, -0.15f, 0.15f)) / 0.85f);
         bool countOk = !float.IsNaN(O) && cO >= 0.5f && (attempts == 0 || off >= .15f * attempts);
@@ -96,6 +93,34 @@ static class SensAdvisor
             s.Add(new Signal("H5", Math.Clamp(-(tau - bandTau) / 80f, -1, 0), 0.10f, cT,
                 tau > bandTau ? F($"your tracking lags the target ({tau:0} ms vs {bandTau:0} ms)") : F($"your tracking reacts quickly ({tau:0} ms)")));
         return s;
+    }
+
+    /// <summary>Combined mean signed landing error in target radii (+ past centre) over the counted flicks,
+    /// NaN when no magnitude evidence exists. Runs recorded before `bias_r` was emitted derive it from the
+    /// legacy mean overshoot/undershoot degrees over the off-target counts (on-target trials contribute ~0).</summary>
+    public static float BiasR(Dictionary<string, float> m) => BiasR(m, out _);
+
+    static float BiasR(Dictionary<string, float> m, out float n)
+    {
+        float sum = 0, total = 0;
+        void Add(float bias, float count)
+        {
+            if (float.IsFinite(bias) && count > 0) { sum += bias * count; total += count; }
+        }
+        Add(V(m, "sens.bias_r"), N(m, "sens.n"));
+        float flickBias = V(m, "flick.bias_r");
+        if (!float.IsFinite(flickBias))
+        {
+            float still = N(m, "flick.n_still"), rDeg = V(m, "flick.r_deg");
+            float overDeg = N(m, "flick.n_over") > 0 ? V(m, "flick.mean_overshoot_deg") : 0;
+            float underDeg = N(m, "flick.n_under") > 0 ? V(m, "flick.mean_undershoot_deg") : 0;
+            if (still > 0 && float.IsFinite(rDeg) && rDeg > 0 && float.IsFinite(overDeg) && float.IsFinite(underDeg)
+                && (N(m, "flick.n_over") > 0 || N(m, "flick.n_under") > 0))
+                flickBias = (N(m, "flick.n_over") * overDeg - N(m, "flick.n_under") * underDeg) / still / rDeg;
+        }
+        Add(flickBias, N(m, "flick.n_still"));
+        n = total;
+        return total > 0 ? sum / total : float.NaN;
     }
 
     /// <summary>Δ (log step, S′ = S·e^Δ) from a metric dictionary; NaN when no signal is usable.</summary>

@@ -306,6 +306,11 @@ public partial class GameSession : Node3D, IGame
         if (Adaptive is { Trials: > 0 } stair) Adaptive = stair.Fresh(); // a restarted run adapts from the start level again
         TrialSens = SessionSens; // null unless a routine (warm-up sens shifter) set one
         SensSection = SensitivityProfiles.For(Mode);
+        // Sticky found sens: with the search enabled, a previously found candidate for this section is the
+        // playing sensitivity even in drills where the search itself cannot run (tracking, movement, …) —
+        // otherwise closing and reopening the app silently falls back to the VALORANT sensitivity.
+        if (TrialSens == null && !Demo && SensComparisonTrial == null && SavedSearchCandidate() is { } sticky)
+            TrialSens = sticky;
         SensSearch = null;
         loggedSearchEvidence = -1;
         TrialCrosshair = null;
@@ -1407,16 +1412,45 @@ public partial class GameSession : Node3D, IGame
         settings.Save();
     }
 
+    /// <summary>The saved search candidate for this section, re-anchored to the current baseline/DPI, or null.
+    /// The candidate is a physical sensitivity (cm/360), not a per-section preference: a candidate found in
+    /// one section (e.g. Precision flicks) also applies in sections the search cannot run in (e.g. Tracking),
+    /// instead of silently falling back to the VALORANT sensitivity there. The current section's own saved
+    /// value wins; otherwise the least-clamped stored candidate is used.</summary>
+    float? SavedSearchCandidate()
+    {
+        var st = Main.I.Settings;
+        if (!st.LiveSensitivityEnabled) return null;
+        float baseline = Main.I.SensFor(SensSection);
+        if (st.LiveSensitivityValues?.GetValueOrDefault(SensSection) is { } own
+            && own.TryResume(baseline, st.Dpi, out float ownCandidate))
+            return ownCandidate;
+        float? best = null;
+        float bestDist = float.MaxValue;
+        if (st.LiveSensitivityValues != null)
+            foreach (var saved in st.LiveSensitivityValues.Values)
+            {
+                if (!saved.TryResume(baseline, st.Dpi, out float candidate)) continue;
+                float dist = MathF.Abs(candidate - baseline) / baseline;
+                if (dist < bestDist) { bestDist = dist; best = candidate; }
+            }
+        return best;
+    }
+
     void StartSensitivitySearch()
     {
         if (!CanSearchSensitivity || !SensitivityProfiles.Valid(CurrentSens)) return;
         var st = Main.I.Settings;
         float baseline = Main.I.SensFor(SensSection);
-        var saved = st.LiveSensitivityValues?.GetValueOrDefault(SensSection);
-        float? resume = saved != null && saved.Matches(baseline, st.Dpi) ? saved.Candidate : null;
+        float? resume = SavedSearchCandidate();
         Live ??= new Analysis.LiveCoach(Telemetry, Mode.Key, Mode.Movement)
         { CoachTipsEnabled = GuidedPractice || Main.I.Settings.LiveCoach };
         SensSearch = new Analysis.LiveSensitivity(baseline, Now, resume);
+        // Persist the (possibly re-anchored) starting point right away: closing the app before the first
+        // adjustment must not lose the resumed candidate either.
+        st.LiveSensitivityValues ??= new();
+        st.LiveSensitivityValues[SensSection] = new SensitivitySearchValue(baseline, SensSearch.Candidate, st.Dpi);
+        st.Save();
         // While the search is active the session always runs on the search's own candidate - never on the
         // Valorant/category fallback. The candidate starts at the resumed value (or the baseline, whose
         // anchor the search then modifies from there).

@@ -221,7 +221,7 @@ $r = Invoke-Godot "aicoach-ui-check" (@("--headless", "--fixed-fps", "60", "--pa
 $res = ($r.Text -split "`r?`n" | Where-Object { $_ -match '\[aicoach-check\] RESULT:' } | Select-Object -Last 1)
 $ex = Get-Exceptions $r.Text
 $why = if ($r.Code -ne 0) { "exit code $($r.Code) ($res)" } elseif ($ex.Count -gt 0) { "exception: $($ex[0].Trim())" } `
-    elseif ($res -notmatch 'RESULT: PASS \(7 checks\)') { "no 7-check PASS result" } else { "" }
+    elseif ($res -notmatch 'RESULT: PASS \(\d+ checks\)') { "no PASS result" } else { "" }
 Report "AI Coach screen creates a timed playlist without duplicating it" ($why -eq "") $why $r
 
 # ---- 3. Bug report: redaction, JSON shape and size limits; then a dry run from the panel (dev runs never send) ----

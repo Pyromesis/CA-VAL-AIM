@@ -405,7 +405,8 @@ public partial class Main : Node
         bool dirty = false;
         // A CUSTOM sensitivity that still equals the previous import was copied from VALORANT (the source toggle and the
         // Sens Lab do that): follow the new value instead of freezing the copy at whatever the game had at that moment.
-        if (Settings.UseSensOverride && before > 0 && MathF.Abs(Settings.SensOverride - before) <= 0.0005f && Valorant.Sensitivity != before)
+        // Only when the import actually found VALORANT: its not-found default (1.0) must never overwrite a custom sens.
+        if (Valorant.Found && Settings.UseSensOverride && before > 0 && MathF.Abs(Settings.SensOverride - before) <= 0.0005f && Valorant.Sensitivity != before)
         {
             Settings.SensOverride = Valorant.Sensitivity;
             dirty = true;

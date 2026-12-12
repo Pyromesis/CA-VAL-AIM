@@ -258,11 +258,15 @@ public partial class AiCoachScreen : ScreenBase
     {
         float k = K;
         var advice = result!.Sensitivity;
-        bool actionable = advice.Direction != "keep" && SensitivityProfiles.Valid(advice.Sens)
-            && p.Sens is { Direction: not "keep" } local && local.Direction == advice.Direction
-            && local.RecommendedSens == advice.Sens;
+        // The validator already enforced the evidence guardrails; the AI candidate still must win a matched
+        // A/B test (below) before anything is applied, exactly like the local candidate.
+        bool actionable = advice.Direction != "keep" && SensitivityProfiles.Valid(advice.Sens);
+        bool differsFromLocal = p.Sens is { } localSens && localSens.Direction != "keep"
+            && MathF.Abs(localSens.RecommendedSens - advice.Sens) > .0005f;
         var panel = new VPanel { Title = "SENSITIVITY", Caption = actionable
-            ? L("Local candidate · matched A/B test before applying", "Candidata local · prueba A/B equivalente antes de aplicar")
+            ? differsFromLocal
+                ? L("AI candidate · matched A/B test before applying", "Candidata de la IA · prueba A/B equivalente antes de aplicar")
+                : L("Local candidate · matched A/B test before applying", "Candidata local · prueba A/B equivalente antes de aplicar")
             : L("Keep the current setting", "Conserva el ajuste actual"), K = k };
         var v = VBox(10 * k);
         panel.AddChild(v);
@@ -271,7 +275,12 @@ public partial class AiCoachScreen : ScreenBase
             $"ACTUAL {current:0.000}  →  {DirectionText(advice.Direction)} {advice.Sens:0.000}"), UiTheme.Display, 28,
             actionable ? UiTheme.Good : UiTheme.Text));
         v.AddChild(Para(advice.Reason, UiTheme.Body, 15, UiTheme.TextSoft));
-        if (p.Sens?.Reason.Length > 0) v.AddChild(Para(p.Sens.Reason, UiTheme.Body, 13, UiTheme.Dim));
+        if (p.Sens is { } localAdvice && localAdvice.RecommendedSens > 0
+            && (localAdvice.Direction != advice.Direction || MathF.Abs(localAdvice.RecommendedSens - advice.Sens) > .0005f))
+            v.AddChild(Para(L($"Local coach candidate: {localAdvice.RecommendedSens:0.000} ({localAdvice.Direction}). The A/B test below decides between your current sens and the AI candidate.",
+                $"Candidata del coach local: {localAdvice.RecommendedSens:0.000} ({localAdvice.Direction}). La prueba A/B siguiente decide entre tu sens actual y la candidata de la IA."),
+                UiTheme.Body, 13, UiTheme.Dim));
+        else if (p.Sens?.Reason.Length > 0) v.AddChild(Para(p.Sens.Reason, UiTheme.Body, 13, UiTheme.Dim));
         var row = HBox(12 * k);
         if (actionable)
             row.AddChild(Btn(L("RUN MATCHED A/B TEST", "PROBAR EN A/B EQUIVALENTE"), VButton.Look.Primary,
@@ -352,11 +361,10 @@ public partial class AiCoachScreen : ScreenBase
 
     bool StartSensitivityComparison()
     {
-        if (!Current || resultProfile?.Sens is not { Direction: not "keep" } local
-            || result!.Sensitivity.Direction != local.Direction
-            || result.Sensitivity.Sens != local.RecommendedSens
-            || !SensitivityProfiles.Valid(local.RecommendedSens)) return false;
-        PracticeScreen.Compare(local.RecommendedSens);
+        if (!Current || result!.Sensitivity.Direction == "keep"
+            || !SensitivityProfiles.Valid(result.Sensitivity.Sens)) return false;
+        if (Main.I.Dev) GD.Print($"[aicoach-check] A/B launched against candidate {result.Sensitivity.Sens:0.000} ({result.Sensitivity.Direction})");
+        PracticeScreen.Compare(result.Sensitivity.Sens);
         return true;
     }
 
@@ -374,9 +382,13 @@ public partial class AiCoachScreen : ScreenBase
     {
         if (profile == null) return;
         var p = profile;
-        float sens = p.Sens?.RecommendedSens > 0 ? p.Sens.RecommendedSens : p.SensLab?.CurrentSens ?? Main.I.Sens;
+        float localSens = p.Sens?.RecommendedSens > 0 ? p.Sens.RecommendedSens : p.SensLab?.CurrentSens ?? Main.I.Sens;
+        float sens = localSens;
+        // Dev fixture: propose a slightly different candidate than the local one (inside the guardrails)
+        // so the panel/A-B path for an AI-owned candidate is exercised end to end.
+        if (p.Sens is { Direction: not "keep" }) sens *= .96f;
         string direction = p.Sens?.Direction ?? "keep";
-        string evidence = p.Sens != null ? $"sens.recommended: {sens.ToString("0.###", CultureInfo.InvariantCulture)}"
+        string evidence = p.Sens != null ? $"sens.recommended: {localSens.ToString("0.###", CultureInfo.InvariantCulture)}"
             : $"skill.flicking.tier: {(p.Skills.FirstOrDefault(s => s.Skill == Skill.Flicking)?.Tier ?? 0).ToString("0.###", CultureInfo.InvariantCulture)}";
         string drill = CoachPlan.Build(p).Steps.FirstOrDefault()?.Drill ?? "flick";
         string json = JsonSerializer.Serialize(new
@@ -385,7 +397,7 @@ public partial class AiCoachScreen : ScreenBase
             evidence = new[] { evidence },
             tasks = new[] { new { drill, minutes = 8, reason = "Build a controlled stop with measured repetitions.",
                 instructions = new[] { "Brake early and confirm the target before clicking." } } },
-            sensitivity = new { direction, sens, reason = "This exactly matches the measured local sensitivity recommendation." },
+            sensitivity = new { direction, sens, reason = "AI candidate from the measured landing evidence, inside the validated guardrails; the matched A/B test decides." },
         });
         if (NimProfileCoach.TryParse(json, p, out var parsed, out string parseError))
         {
@@ -407,7 +419,8 @@ public partial class AiCoachScreen : ScreenBase
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         var failures = new List<string>();
-        void Check(bool ok, string label) { if (!ok) failures.Add(label); }
+        int total = 0;
+        void Check(bool ok, string label) { total++; if (!ok) failures.Add(label); }
         Check(Current && result?.Tasks.Length == 1, "validated result is visible");
         Check(result != null && NimProfileCoach.PlaylistRuns(result)[0].Minutes == 8, "task minutes survive conversion");
         CreatePlaylist();
@@ -417,8 +430,9 @@ public partial class AiCoachScreen : ScreenBase
         string? id = createdPlaylistId;
         CreatePlaylist();
         Check(createdPlaylistId == id && PlaylistStore.All.Count(p => p.Id == id) == 1, "creating again updates rather than duplicates");
-        Check(resultProfile?.Sens == null || result!.Sensitivity.Sens == resultProfile.Sens.RecommendedSens,
-            "sensitivity remains exactly the local candidate");
+        Check(resultProfile?.Sens == null || result!.Sensitivity.Direction == "keep"
+                || MathF.Abs(result.Sensitivity.Sens - resultProfile.Sens.RecommendedSens * .96f) < .001f,
+            "AI candidate differs from the local candidate (dev fixture) inside the guardrails");
         var settings = Main.I.Settings;
         bool previousUse = settings.UseSensOverride;
         float previousSens = settings.SensOverride;
@@ -446,7 +460,9 @@ public partial class AiCoachScreen : ScreenBase
                 "a language change invalidates playlist and sensitivity actions");
         }
         finally { Loc.SetLanguage(previousLanguage); }
-        GD.Print(failures.Count == 0 ? "[aicoach-check] RESULT: PASS (7 checks)" : $"[aicoach-check] RESULT: FAIL - {string.Join("; ", failures)}");
+        // Last: launching switches to the practice screen, so nothing after this may touch this screen.
+        Check(StartSensitivityComparison(), "A/B comparison starts against the AI candidate");
+        GD.Print(failures.Count == 0 ? $"[aicoach-check] RESULT: PASS ({total} checks)" : $"[aicoach-check] RESULT: FAIL - {string.Join("; ", failures)}");
         GetTree().Quit(failures.Count == 0 ? 0 : 1);
     }
 }

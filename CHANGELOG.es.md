@@ -2,6 +2,22 @@
 
 ## [Sin publicar]
 
+## [2.21.2] - 2026-12-11
+
+### Añadido
+
+- **El coach de IA ahora puede proponer su propia candidata de sensibilidad.** Recibe la evidencia cruda de aterrizaje (sesgo en radios de objetivo, gain, conteos de sobrepasos/cortos) y puede proponer un valor dentro de guardrails duros (±18% de la actual, 15–100 cm/360, dirección acorde a la evidencia medida, nunca contra una candidata local fuerte). Todo lo aceptado aún debe ganar la prueba A/B equivalente antes de aplicarse; el panel muestra la candidata de la IA junto a la del coach local.
+
+### Cambiado
+
+- **La búsqueda de sensibilidad en vivo converge en vez de oscilar**: los pasos se dimensionan con el sesgo medio de aterrizaje medido, crecen mientras la evidencia sigue en la misma dirección y se encogen permanentemente en cada inversión; la banda de búsqueda pasa de ±12% a ±18% de la baseline.
+- **El coach lee la magnitud de aterrizaje también en partidas antiguas**: el error medio con signo ahora se deriva de los grados medios de sobrepaso/corto ya guardados, así que las grabaciones anteriores a la clave de sesgo también alimentan la señal de magnitud (y reciben recomendaciones bien dimensionadas).
+
+### Corregido
+
+- **Una sensibilidad encontrada ahora sobrevive al cerrar la app.** Al reanudar se reancla a la baseline/DPI actuales en vez de descartarse si cambiaron, se persiste en cuanto arranca una búsqueda (no solo tras el primer ajuste), y se aplica como sens de juego en cualquier ejercicio —también en secciones donde la búsqueda no puede correr (tracking, movimiento)— en vez de volver en silencio a la sensibilidad de VALORANT. Las candidatas encontradas en una sección también valen en las demás.
+- **Una configuración de VALORANT no encontrada ya no sobrescribe tu sensibilidad personalizada** con su 1.0 por defecto al arrancar (la lógica de seguir la importación ahora exige que la importación haya encontrado VALORANT de verdad).
+
 ## [2.21.1] - 2026-12-11
 
 ### Cambiado

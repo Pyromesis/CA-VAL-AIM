@@ -2,6 +2,22 @@
 
 ## [Unreleased]
 
+## [2.21.2] - 2026-12-11
+
+### Added
+
+- **The AI coach can now propose its own sensitivity candidate.** It receives the raw landing evidence (bias in target radii, gain, over/undershoot counts) and may propose a value inside hard guardrails (±18% of current, 15–100 cm/360, direction matching the measured evidence, never against a strong local candidate). Anything accepted still has to win the matched A/B test before it can be applied; the panel shows the AI candidate next to the local coach's.
+
+### Changed
+
+- **Live sensitivity search converges instead of oscillating**: steps are sized by the measured landing bias, grow while evidence keeps pointing one way, and shrink permanently on every direction flip; the search band widened from ±12% to ±18% of the baseline.
+- **The coach reads landing magnitude from older runs too**: the mean signed landing error is now derived from the legacy mean overshoot/undershoot degrees, so pre-bias-key recordings also feed the magnitude signal (and get properly sized recommendations).
+
+### Fixed
+
+- **A found sensitivity now survives closing the app.** It is re-anchored to the current baseline/DPI on resume instead of being discarded when either changed, it is persisted the moment a search starts (not only after the first adjustment), and it applies as the playing sensitivity in every drill — including sections where the search itself cannot run (tracking, movement) — instead of silently falling back to the VALORANT sensitivity. Previously found candidates also carry across sections.
+- **A missing VALORANT config no longer overwrites your custom sensitivity** with its 1.0 default on startup (the import-follow logic now requires the import to actually have found VALORANT).
+
 ## [2.21.1] - 2026-12-11
 
 ### Changed

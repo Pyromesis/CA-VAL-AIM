@@ -127,7 +127,7 @@ public sealed class LiveCoach
         {
             int flicks = 0, over = 0, under = 0;
             int attempts = 0, hits = 0, overMiss = 0, underMiss = 0, overPrim = 0, underPrim = 0;
-            float overDeg = 0, overPct = 0, overR = 0, gain = 0, corrections = 0;
+            float overDeg = 0, overPct = 0, overR = 0, gain = 0, corrections = 0, biasSum = 0;
             try
             {
                 if (RunAnalysis.Prepare(snap) is { } p)
@@ -153,6 +153,7 @@ public sealed class LiveCoach
                             || !RunAnalysis.CleanAimSample(p, r, requireQuietWeapon: false)) continue;
                         first.Remove(r.TrialId);
                         attempts++;
+                        biasSum += r.S / Math.Max(0.05f, r.R);
                         // Primary ending past/short counts even when a correction then hits: that bias is
                         // exactly what the search must react to.
                         if (r.Over) overPrim++;
@@ -166,7 +167,8 @@ public sealed class LiveCoach
             }
             catch { /* a partial window the analysis can't read: no cue this time */ }
             LiveSensitivity.Evidence? evidence = search
-                ? new(evidenceFrom, at, attempts, hits, overMiss, underMiss, overPrim, underPrim) : null;
+                ? new(evidenceFrom, at, attempts, hits, overMiss, underMiss, overPrim, underPrim,
+                    attempts > 0 ? biasSum / attempts : 0) : null;
             return new FlickCounts(flicks, over, under, over > 0 ? overDeg / over : 0,
                 over > 0 ? 100f * overPct / over : 0, over > 0 ? overR / over : 0,
                 flicks > 0 ? gain / flicks : 1f, at, flicks > 0 ? corrections / flicks : 0, evidence);

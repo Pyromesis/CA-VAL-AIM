@@ -674,12 +674,15 @@ public static class CoachCli
             && search.TryAdjust(new(13, 22, 12, 4, 8, 0), 22) && search.Candidate < raised && search.Candidate > search.Baseline);
         for (int i = 0; i < 12; i++)
             search.TryAdjust(new(search.Since + .5f, search.Since + 9, 12, 4, 0, 8), search.Since + 9);
-        Check("live sensitivity bounds drift and stops on request", search.Candidate <= .33601f);
+        Check("live sensitivity bounds drift and stops on request", search.Candidate <= .35401f && search.Candidate >= .3539f);
         search.Stop();
         Check("ended search ignores further evidence", !search.TryAdjust(new(200, 220, 10, 0, 10, 0), 220));
         var saved = new SensitivitySearchValue(.3f, .32f, 800);
-        Check("persistent sensitivity resumes the search only at the same baseline and DPI",
-            saved.Matches(.3f, 800) && !saved.Matches(.3f, 1600) && !saved.Matches(.31f, 800)
+        Check("persistent sensitivity resumes re-anchored to the current baseline and DPI",
+            saved.TryResume(.3f, 800, out float rSame) && rSame == .32f
+            && saved.TryResume(.31f, 800, out float rBase) && rBase == .32f
+            && saved.TryResume(.3f, 1600, out float rDpi) && MathF.Abs(rDpi - .246f) < .001f
+            && saved.TryResume(.9f, 800, out float rFar) && MathF.Abs(rFar - .738f) < .001f
             && new LiveSensitivity(saved.Baseline, 0, saved.Candidate).Candidate == .32f);
         var primSearch = new LiveSensitivity(.30f, 0);
         Check("live sensitivity lowers after corrected overshoots (primary evidence)",
@@ -687,6 +690,17 @@ public static class CoachCli
         var primMixed = new LiveSensitivity(.30f, 0);
         Check("live sensitivity ignores mixed primaries",
             !primMixed.TryAdjust(new(1, 9, 15, 13, 1, 1, 3, 3), 9));
+        var magSearch = new LiveSensitivity(.30f, 0);
+        Check("live sensitivity steps by measured bias magnitude",
+            magSearch.TryAdjust(new(1, 9, 12, 4, 8, 0, 0, 0, 1.5f), 9) && magSearch.Candidate <= .30f * .95f);
+        var flipSearch = new LiveSensitivity(.30f, 0);
+        flipSearch.TryAdjust(new(1, 9, 12, 4, 0, 8), 9);
+        float up1 = flipSearch.Candidate;
+        flipSearch.TryAdjust(new(flipSearch.Since + .5f, flipSearch.Since + 9, 12, 4, 8, 0), flipSearch.Since + 9);
+        float down1 = flipSearch.Candidate;
+        flipSearch.TryAdjust(new(flipSearch.Since + .5f, flipSearch.Since + 9, 12, 4, 0, 8), flipSearch.Since + 9);
+        Check("live sensitivity shrinks steps after flips (converges, no permanent oscillation)",
+            up1 > .30f && down1 < up1 && flipSearch.Candidate > down1 && up1 - .30f > flipSearch.Candidate - down1);
     }
 
     static void TrainingFeedbackCases()

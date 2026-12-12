@@ -136,13 +136,14 @@ static class GameplayChecks
                 Metrics = new Dictionary<string, float>
                 {
                     ["analysis.version"] = 3, ["context.dpi"] = 800, ["context.weapon"] = 1,
-                    ["flick.n_still"] = 120, ["flick.n_over"] = 30, ["flick.n_under"] = 30, ["flick.n_off"] = 60,
+                    ["flick.n"] = 120, ["flick.n_still"] = 120, ["flick.n_over"] = 30, ["flick.n_under"] = 30, ["flick.n_off"] = 60,
                     ["flick.overshoot_share"] = .5f, ["flick.under_share"] = .5f, ["flick.gain"] = 1.14f,
+                    ["flick.mean_overshoot_deg"] = 4f, ["flick.mean_undershoot_deg"] = 1f, ["flick.r_deg"] = 1f,
                 },
             });
         var legacyProfile = Coach.BuildProfile(legacyStore, .30f, 800, 1);
-        Check(legacyProfile.Sens?.Direction == "lower",
-            "sensitivity: legacy runs without bias keys still recommend from absolute gain");
+        Check(legacyProfile.Sens?.Direction == "lower" && legacyProfile.Sens.RecommendedSens <= .30f * .93f,
+            "sensitivity: legacy runs without bias keys still recommend (derived landing bias + gain, sized step)");
 
         // Aim-only ("other games") filtering: generic aim stays, Valorant execution/movement/spray goes.
         Modes.TrainingMode Mode(string key) => Modes.ModeRegistry.Find(key)!();
@@ -601,11 +602,12 @@ static class GameplayChecks
             && !NimProfileCoach.TryParse(ProfileAiJson(new[] { "unknown_drill" }), aiProfile, out _, out _),
             "ai profile: rejects fabricated evidence and drills outside the local plan");
         Check(!NimProfileCoach.TryParse(ProfileAiJson(new[] { "flick" }, sens: .17f), aiProfile, out _, out _)
-            && !NimProfileCoach.TryParse(ProfileAiJson(new[] { "flick" }, sens: .1901f), aiProfile, out _, out _)
-            && !NimProfileCoach.TryParse(ProfileAiJson(new[] { "flick" }, sens: .1905f), aiProfile, out _, out _)
-            && !NimProfileCoach.TryParse(ProfileAiJson(new[] { "flick" }, sens: .1899f), aiProfile, out _, out _)
+            && !NimProfileCoach.TryParse(ProfileAiJson(new[] { "flick" }, sens: .25f), aiProfile, out _, out _)
             && !NimProfileCoach.TryParse(ProfileAiJson(new[] { "flick" }, direction: "higher"), aiProfile, out _, out _),
-            "ai profile: rejects sensitivity values and directions not exactly supported by SensAdvisor");
+            "ai profile: rejects sensitivity outside the ±18% guardrails and incoherent directions");
+        Check(NimProfileCoach.TryParse(ProfileAiJson(new[] { "flick" }, sens: .185f), aiProfile, out var aiCandidate, out _)
+            && aiCandidate!.Sensitivity.Direction == "lower" && MathF.Abs(aiCandidate.Sensitivity.Sens - .185f) < .0001f,
+            "ai profile: accepts an AI sensitivity candidate inside the measured guardrails");
         Check(!NimProfileCoach.TryParse(ProfileAiJson(new[] { "flick", "peek", "tracking", "counterstrafe", "gridshot" }),
                 aiProfile, out _, out _)
             && !NimProfileCoach.TryParse(ProfileAiJson(new[] { "flick", "peek", "tracking", "counterstrafe" }, minutes: 15),
@@ -623,6 +625,16 @@ static class GameplayChecks
             && !NimProfileCoach.TryParse(ProfileAiJson(new[] { "flick" }, evidence: "skill.flicking.tier: 1.62", sens: .19f),
                 keepSensProfile, out _, out _),
             "ai profile: keeps current sensitivity without a local candidate and rejects an invented one");
+        var strongKeepProfile = UI.CoachFake.Profile("partial", .35f, 800);
+        strongKeepProfile.SensLab = new SensLabData { CurrentSens = .35f, Dpi = 800 };
+        strongKeepProfile.Metrics = new Dictionary<string, float> { ["flick.bias_r"] = .8f, ["flick.n_still"] = 120f };
+        var weakKeepProfile = UI.CoachFake.Profile("partial", .35f, 800);
+        weakKeepProfile.SensLab = new SensLabData { CurrentSens = .35f, Dpi = 800 };
+        Check(NimProfileCoach.TryParse(ProfileAiJson(new[] { "flick" }, evidence: "flick.bias_r: 0.8", direction: "lower", sens: .30f),
+                strongKeepProfile, out _, out _)
+            && !NimProfileCoach.TryParse(ProfileAiJson(new[] { "flick" }, evidence: "skill.flicking.tier: 1.62", direction: "lower", sens: .30f),
+                weakKeepProfile, out _, out _),
+            "ai profile: proposes its own candidate only with strong measured landing evidence");
 
         var studioDrills = TaskIntent.AllowedDrills();
         var localEs = TaskIntent.ParseLocal("10 min de flicks y 5 min de counterstrafe", studioDrills);
