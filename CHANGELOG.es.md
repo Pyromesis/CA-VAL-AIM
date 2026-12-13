@@ -2,6 +2,17 @@
 
 ## [Sin publicar]
 
+## [2.21.4] - 2026-12-13
+
+### Corregido
+
+- **La búsqueda de sensibilidad en juego libre ahora sí adapta**: al reiniciar una sesión libre se reutilizaba el coach en vivo de la partida anterior, cuyos ID de evidencia ya contados bloqueaban cada intento nuevo, así que la búsqueda se quedaba en cero evidencia para siempre. Ahora el coach se recrea en cada reinicio (verificado: la candidata se mueve y se guarda, p. ej. 0,30 → 0,246).
+- **Un color de enemigo personalizado ahora tiñe también el cuerpo del objetivo**: elegir blanco (o cualquier color personalizado) ya no deja una bola oscura con el borde coloreado — la esfera toma el color elegido, mientras que los colores predefinidos mantienen el aspecto oscuro de VALORANT.
+- **La sensibilidad encontrada ya no se fuerza dentro del Sens Finder ni del Crosshair Finder**, que corren su propia búsqueda y deben partir de tu sensibilidad real.
+- **Lock-In ya no arranca una rutina vacía en el modo OTROS JUEGOS** cuando todos los pasos del preset se filtran (p. ej. un día de solo deathmatch): vuelve al menú.
+- **La etiqueta de «último ejercicio» del menú en OTROS JUEGOS** muestra el nombre localizado correcto en vez de la clave cruda para ejercicios exclusivos de VALORANT.
+- **Las previews de Site/Angle Clear ya no se congelan con errores repetidos** si la construcción de navegación en segundo plano falla (p. ej. falta el archivo de colisión de un mapa): el fallo se registra una vez y el jugador simulado se queda en el spawn.
+
 ## [2.21.3] - 2026-12-12
 
 ### Añadido

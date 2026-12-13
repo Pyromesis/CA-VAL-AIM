@@ -54,6 +54,13 @@ public sealed class WarmupRunner
 
     public static void Start(WarmupPlan plan)
     {
+        if (plan.Steps.Count == 0)
+        {
+            // Aim-only mode can filter every step out of a preset (e.g. a deathmatch-heavy day): never start empty.
+            Log.Info($"[lockin] preset {plan.Preset.Key} has no playable steps in this game mode");
+            Main.I.ShowMenu();
+            return;
+        }
         Current = new WarmupRunner(plan);
         Log.Info($"[lockin] start {plan.Preset.Key}: {plan.Steps.Count} steps, {WarmupPlan.Clock(plan.PlaySeconds)} play, " +
                  $"{plan.Steps.Count(s => s.Adaptive)} adaptive, {plan.Steps.Count(s => s.Easier)} easier, shifter {plan.ShiftLabel}, base sens {plan.BaseSens:0.000}, tier {Current.Tier}");

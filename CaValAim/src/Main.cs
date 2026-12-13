@@ -586,13 +586,6 @@ public partial class Main : Node
         DisplayServer.WindowSetVsyncMode(vsync ? DisplayServer.VSyncMode.Mailbox : DisplayServer.VSyncMode.Disabled);
     }
 
-    /// <summary>Monitor refresh rate (fallback 144 when the display server can't report it).</summary>
-    int ScreenRefresh()
-    {
-        float hz = DisplayServer.ScreenGetRefreshRate(Monitor);
-        return hz > 1f && hz < 1000f ? Mathf.RoundToInt(hz) : 144;
-    }
-
     /// <summary>Mirrors Valorant's display mode, resolution and monitor (overridable in Settings).</summary>
     public void ApplyDisplay()
     {

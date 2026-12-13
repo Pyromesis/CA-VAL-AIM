@@ -44,7 +44,8 @@ public partial class Target : Node3D
             valorantShader ??= GD.Load<Shader>("res://assets/shaders/characters/target_valorant.gdshader");
             t.vmat = new ShaderMaterial { Shader = valorantShader };
             t.vmat.SetShaderParameter("enemy_color", color);
-            t.vmat.SetShaderParameter("body_color", Body);
+            // A custom highlight colour should also drive the body: choosing white must not keep a dark ball.
+            t.vmat.SetShaderParameter("body_color", Main.I?.Settings.EnemyColorOverride == 4 ? color : Body);
             t.vmat.SetShaderParameter("rim_strength", BotAssets.RimStrength);
             m = t.vmat;
         }

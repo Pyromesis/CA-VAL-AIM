@@ -11,9 +11,6 @@ public sealed record CategorySensitivity(float Value, int Dpi, bool Verified)
 /// <summary>Last experimental value, anchored to the profile and DPI used when it was measured.</summary>
 public sealed record SensitivitySearchValue(float Baseline, float Candidate, int Dpi)
 {
-    public bool Matches(float baseline, int dpi) => Dpi == dpi && Baseline == baseline
-        && SensitivityProfiles.Valid(Candidate) && Candidate >= baseline * .82f && Candidate <= baseline * 1.18f;
-
     /// <summary>Resume the found candidate against the CURRENT baseline/DPI instead of discarding it when
     /// either changed since it was saved (Valorant sens edited, DPI changed): the candidate is converted to
     /// preserve cm/360 across a DPI change and clamped into the ±18% band around the new baseline.</summary>

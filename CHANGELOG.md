@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+## [2.21.4] - 2026-12-13
+
+### Fixed
+
+- **Free-play sensitivity search actually adapts now**: restarting a free-play session reused the previous run's live coach, whose already-counted evidence IDs blocked every new attempt, so the search stayed at zero evidence forever. The coach is now recreated on each restart (verified: the candidate moves and persists, e.g. 0.30 → 0.246).
+- **A custom enemy colour now colours the target body too**: choosing white (or any custom colour) no longer leaves a dark ball with a coloured rim — the sphere takes the chosen colour, while the preset colours keep the dark VALORANT look.
+- **The found sensitivity is no longer forced into the Sens Finder / Crosshair Finder**, which run their own search and must start from your real sensitivity.
+- **Lock-In no longer starts an empty routine in OTHER GAMES mode** when every step of the preset is filtered out (e.g. a deathmatch-only day): it returns to the menu instead.
+- **The menu's "last exercise" label in OTHER GAMES mode** shows the correct localized drill name instead of the raw key for VALORANT-only drills.
+- **Site/Angle Clear previews no longer freeze with repeated errors** if the background navigation build fails (e.g. a missing map collision file): the failure is logged once and the simulated player simply stays at the spawn.
+
 ## [2.21.3] - 2026-12-12
 
 ### Added

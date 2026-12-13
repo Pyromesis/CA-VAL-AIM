@@ -17,6 +17,23 @@ static class GameplayChecks
             UI.TaskSearch.Matches("micro", "Microcorrecciones") &&
             !UI.TaskSearch.Matches("tracking invisible", "Tracking continuo") && UI.TaskSearch.Matches("  ", "Cualquiera"),
             "library search ignores accents/case, matches partial words and requires all terms");
+        // Custom enemy colour must drive the target's body colour, not keep a dark ball.
+        {
+            var previousOverride = Main.I.Settings.EnemyColorOverride;
+            try
+            {
+                Main.I.Settings.EnemyColorOverride = 4;
+                var custom = Game.Target.Create(0.5f, Colors.White);
+                var mat = (ShaderMaterial)custom.GetType().GetField("vmat", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(custom)!;
+                Check(((Color)mat.GetShaderParameter("body_color")).Equals(Colors.White), "target custom colour drives body colour (white ball)");
+                Main.I.Settings.EnemyColorOverride = 0;
+                var normal = Game.Target.Create(0.5f, Colors.White);
+                var mat2 = (ShaderMaterial)normal.GetType().GetField("vmat", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!.GetValue(normal)!;
+                Check(!((Color)mat2.GetShaderParameter("body_color")).Equals(Colors.White), "target default valorant look keeps dark body");
+            }
+            finally { Main.I.Settings.EnemyColorOverride = previousOverride; }
+        }
+
         foreach (string section in Modes.TrainingCatalog.Sections)
         {
             var tasks = Modes.ModeRegistry.All.Select(make => make())

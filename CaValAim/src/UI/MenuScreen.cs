@@ -415,7 +415,7 @@ public partial class MenuScreen : ScreenBase
     string LastModeLabel()
     {
         if (string.IsNullOrEmpty(summary.LastMode)) return "";
-        foreach (var (_, info) in modes)
+        foreach (var (_, info) in SharedModes)
             if (info.Key == summary.LastMode) return Loc.T(info.Name);
         return summary.LastMode;
     }

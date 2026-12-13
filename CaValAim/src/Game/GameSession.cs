@@ -98,7 +98,7 @@ public partial class GameSession : Node3D, IGame
 
     static string? ArgAfter(string flag)
     {
-        var a = OS.GetCmdlineUserArgs().Concat(OS.GetCmdlineArgs()).ToArray();
+        var a = CmdLine.All; // cached once at startup: this is also read every frame in dev runs (--duration)
         int i = Array.IndexOf(a, flag);
         return i >= 0 && i + 1 < a.Length ? a[i + 1] : null;
     }
@@ -170,6 +170,15 @@ public partial class GameSession : Node3D, IGame
                 return path;
             });
             if (!demoPathTask.IsCompleted) return false;
+            if (!demoPathTask.IsCompletedSuccessfully)
+            {
+                // Nav build failed (e.g. missing collision): .Result would rethrow every frame. Give up walking
+                // this preview (stand still at the spawn) instead of faulting the demo loop.
+                Log.Error($"Demo navigation failed: {demoPathTask.Exception?.GetBaseException().Message}");
+                demoPathTask = null;
+                demoPath = new List<Vector3> { spot.StartFeet };
+                return false;
+            }
             demoPath = demoPathTask.Result;
             demoIdx = 0;
         }
@@ -309,9 +318,11 @@ public partial class GameSession : Node3D, IGame
         // Sticky found sens: with the search enabled, a previously found candidate for this section is the
         // playing sensitivity even in drills where the search itself cannot run (tracking, movement, …) —
         // otherwise closing and reopening the app silently falls back to the VALORANT sensitivity.
-        if (TrialSens == null && !Demo && SensComparisonTrial == null && SavedSearchCandidate() is { } sticky)
+        if (TrialSens == null && !Demo && SensComparisonTrial == null && Mode.Key is not ("sensfinder" or "xhairfinder")
+            && SavedSearchCandidate() is { } sticky)
             TrialSens = sticky;
         SensSearch = null;
+        Live = null; // recreated below with fresh telemetry: otherwise old dedupe IDs block all new evidence (free-play)
         loggedSearchEvidence = -1;
         TrialCrosshair = null;
         ForcedScope = null;
