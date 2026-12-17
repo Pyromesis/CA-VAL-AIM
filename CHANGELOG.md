@@ -2,6 +2,23 @@
 
 ## [Unreleased]
 
+## [2.21.5] - 2026-12-17
+
+### Added
+
+- **Options → Video → "Show FPS + ms"**: an optional, persisted on-screen readout of the frame rate and frame time (ms) in the top-right corner during drills. VALORANT's own FPS counter setting keeps working independently.
+
+### Changed
+
+- **Drill previews now play like a flawless pro in every demoable exercise**: the simulated player uses the optimal technique for each drill family (flicks, micro-adjustments, tracking, sprays, transfers, bot peeks), compensates weapon recoil recovery while aiming, works targets oldest-first when they expire, and never fires a bait or moving shot. Hold-fire drills are reported as such with their time on target.
+
+### Fixed
+
+- **FPS drops on restarting, free play and tasks**: the menu is no longer held at 60 FPS when the player has not set a cap (only a paused drill and the results screen idle at 60), the background throttle now follows all window focus/minimise notifications, and the frame-rate cap is applied after the new session actually owns the screen instead of racing with the drill restart. Viewmodels and environments are also reused between drills instead of being rebuilt.
+- **"Técnica: línea a la altura de la cabeza" is strictly horizontal** in both the drill and its preview (all heads at the same height).
+- **Preview targets no longer expire or go unhit** in the micro/reflex/arsenal/jigglepeek/expiry drills: the demo commits to a flick, validates clicks against the still-alive head, and places reflex targets only where they are visible from a peek.
+- **The desktop shortcut carries the app icon**: the installer now creates the desktop shortcut by default and sets the app's logo explicitly as the icon on every shortcut it creates.
+
 ## [2.21.4] - 2026-12-13
 
 ### Fixed

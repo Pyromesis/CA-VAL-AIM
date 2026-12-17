@@ -12,6 +12,8 @@ public abstract class TrackingDrill : TrainingMode
     public override WeaponKind Weapon => WeaponKind.None;
     public override string Category => "Aim";
     public override string SimKind => "track";
+    /// <summary>Hold Mouse 1 on the target: the drill never pulls the trigger, it scores the time on target.</summary>
+    public override bool HoldFire => true;
 
     protected Target target = null!;
     protected float held, onTarget;

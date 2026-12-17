@@ -18,8 +18,9 @@ namespace CaValAim.Analysis;
 /// <item>moving targets: delayed proportional-derivative pursuit v = kv·v_target(t−d) + kp·e(t−d) with tremor / jitter;</item>
 /// <item>sprays: learned pull-down feed-forward (gain "pull", start "pulldelay") plus the same delayed feedback.</item>
 /// </list>
-/// Profiles: good, overshoot, undershoot, nomicro, premature, slow, jitter, lowxhair, hesitate, curved, spraylate,
-/// runngun (movement can't be simulated: same as good). Any parameter can be overridden: "good:pref=40,rt=0.3".
+/// Profiles: pro (the drill previews: fast, exact, no tremor), good, overshoot, undershoot, nomicro, premature, slow,
+/// jitter, lowxhair, hesitate, curved, spraylate, runngun (movement can't be simulated: same as good).
+/// Any parameter can be overridden: "good:pref=40,rt=0.3".
 /// <para>pref = the cm/360 the sim is "used to": away from it the gain error follows the muscle-memory mismatch
 /// (gain × (pref/cm)^0.5 → overshoot at higher sens, undershoot below), angular noise grows with sens, and movements
 /// get slower / laggier at lower sens. Without pref the sim is at home at any sens.</para>
@@ -42,6 +43,8 @@ public sealed class SimAim
         public float Lat = 0.09f, LatSd = 0.02f;
         public float CGain = 0.98f, CGainSd = 0.10f;
         public float Confirm = 0.06f, ConfirmSd = 0.02f, Tol = 0.8f;
+        public float ConfirmMin = 0.02f, LandMin = 0.015f; // pro clicks the same frame: a moving head must not walk out of the shot
+        public bool Pro;
         public float Tremor = 3f;                         // deg/s RMS (≈8 Hz)
         public float Delay = 0.12f, Kp = 5f, Kv = 1.0f, Jitter = 14f, Predict = 1.0f; // jitter ≈ human J 0.4–0.5
         public float Pull = 0.9f, PullDelay = 0.10f;
@@ -52,6 +55,7 @@ public sealed class SimAim
         public float Premature;                           // probability of clicking during the primary
         public float Bow, EndDrop;                        // curved flicks (fraction of A) / end below the head (deg)
         public float Pref;                                // preferred cm/360 (0 = none)
+        public float Noise = 1f;                          // scales the hard-coded perception / correction / duration noise (pro = 0)
         public int Seed = 1234;
     }
 
@@ -60,9 +64,27 @@ public sealed class SimAim
     {
         Profile = profile;
         p = new Prm();
-        var parts = profile.Split(':', 2);
-        switch (parts[0].Trim().ToLowerInvariant())
+        // "pro", "pro:hold=1" and "pro,hold=1" all name the same profile: the separator between the profile and its
+        // overrides can be ":" (as documented) or "," (as the drill previews build it). Before, "pro,hold=1" fell
+        // through to the default human profile and every preview played with tremor, jitter and a 60 ms confirm.
+        int sep = profile.IndexOfAny(new[] { ':', ',' });
+        string profileName = (sep >= 0 ? profile[..sep] : profile).Trim().ToLowerInvariant();
+        string overrides = sep >= 0 ? profile[(sep + 1)..] : "";
+        switch (profileName)
         {
+            case "pro":
+                // The drill previews: a flawless demonstration, not a human sample. Fast reaction, exact primary and
+                // corrections, no tremor/jitter, tight pursuit and a full recoil pull-down. Still moves with the same
+                // minimum-jerk submovements, so it reads as aim technique rather than a snap-to-target cheat.
+                p.Rt = 0.08f; p.RtSd = 0f; p.RtPred = 0.04f;
+                p.Gain = 1f; p.GainSd = 0f; p.Dir = 0f;
+                p.MtA = 0.026f; p.MtB = 0.023f;
+                p.Lat = 0.025f; p.LatSd = 0f;
+                p.CGain = 1f; p.CGainSd = 0f;
+                p.Confirm = 0f; p.ConfirmSd = 0f; p.ConfirmMin = p.LandMin = 0f; p.Tol = 0.7f; p.Pro = true;
+                p.Tremor = 0f; p.Delay = 0f; p.Kp = 30f; p.Kv = 1.0f; p.Jitter = 0f;
+                p.Pull = 1f; p.PullDelay = 0f; p.Noise = 0f;
+                break;
             case "overshoot": p.Gain = 1.25f; p.GainSd = 0.07f; break;
             case "undershoot": p.Gain = 0.74f; p.GainSd = 0.06f; p.CGain = 0.72f; p.Lat = 0.11f; break;
             case "nomicro": p.NoMicro = true; p.GainSd = 0.09f; p.Dir = 0.04f; break;
@@ -77,8 +99,8 @@ public sealed class SimAim
                 GD.PushWarning("SimAim: movement can't be simulated (the sim only drives the mouse); 'runngun' plays like 'good'.");
                 break;
         }
-        if (parts.Length > 1)
-            foreach (var kv in parts[1].Split(',', StringSplitOptions.RemoveEmptyEntries))
+        if (overrides.Length > 0)
+            foreach (var kv in overrides.Split(',', StringSplitOptions.RemoveEmptyEntries))
             {
                 var a = kv.Split('=', 2);
                 if (a.Length != 2) continue;
@@ -107,6 +129,7 @@ public sealed class SimAim
                     case "pulldelay": p.PullDelay = f; break;
                     case "idlepitch": p.IdlePitch = f; break;
                     case "premature": p.Premature = f; break;
+                    case "noise": p.Noise = f; break;
                     case "nomicro": p.NoMicro = f > 0; break;
                     case "hold": p.Hold = f > 0; break;
                     case "burst": p.Burst = f; break;
@@ -151,7 +174,7 @@ public sealed class SimAim
     bool locked, visible, prefired, primaryDone, pursuit;
     int lockId;
     Vector3 lockPoint;
-    float trialStart, reactUntil = -1, evalAt = -1, clickAt = -1, missCheckAt = -1, lastClickAt = -9;
+    float trialStart, reactUntil = -1, evalAt = -1, clickAt = -1, missCheckAt = -1, lastClickAt = -9, lastShotAt = -9;
     Move? cur;
     float tremX, tremY, jitX, jitY;
     float cntX, cntY;
@@ -170,7 +193,29 @@ public sealed class SimAim
         return (Mathf.RadToDeg(Mathf.Atan2(d.X, -d.Z)), Mathf.RadToDeg(Mathf.Asin(Mathf.Clamp(d.Y, -1, 1))));
     }
 
-    static GameSession? Session() => Main.I?.GetChildren().OfType<GameSession>().FirstOrDefault();
+    // The drill preview lives in a SubViewport, not directly under Main: find the session that owns this view,
+    // otherwise bot drills think every hidden enemy is visible and the demo shoots through cover.
+    GameSession? session;
+    bool sessionSearched;
+
+    GameSession? Session(PlayerView view)
+    {
+        if (sessionSearched) return session;
+        sessionSearched = true;
+        session = Find(Main.I, view);
+        return session;
+
+        static GameSession? Find(Node? n, PlayerView v)
+        {
+            if (n == null) return null;
+            if (n is GameSession gs && ReferenceEquals(gs.View, v)) return gs;
+            foreach (var c in n.GetChildren()) if (Find(c, v) is { } found) return found;
+            return null;
+        }
+    }
+
+    /// <summary>Long-range taps are only accurate once the recoil has recovered: never machine-gun the tiny heads.</summary>
+    float ClickGap => mode == "longtaps" ? Math.Max(0.42f, (weapon?.RecoveryTime ?? 0.375f) + 0.05f) : 0.11f;
 
     // sens-preference modulation (computed per frame; the sens finder changes the trial sens)
     float rho = 1, noiseMul = 1, slowMul = 1;
@@ -195,11 +240,14 @@ public sealed class SimAim
     /// One frame of simulated input: mouse counts to apply (+x = turn right, +y = look down, like a real mouse)
     /// and the trigger state.
     /// </summary>
-    public (Vector2 Counts, bool FireHeld, bool FirePressed) Next(float dt, float now, PlayerView view, AimFocus? focus, float sens)
+    public (Vector2 Counts, bool FireHeld, bool FirePressed) Next(float dt, float now, PlayerView view, AimFocus? focus, float sens,
+        bool mayFire = true, float zoomMult = 1f)
     {
         UpdatePref(sens);
         home ??= view.ViewYaw;
-        float k = PlayerView.DegPerCount * sens * (view.Zoom > 1f ? 1f / view.Zoom : 1f);
+        // EXACTLY the factor PlayerView.Look uses (the scoped / ADS multiplier belongs to the weapon): if the sim used
+        // a different one, its corrections would be scaled wrong and every shot would land off the head.
+        float k = PlayerView.DegPerCount * sens * (view.Zoom > 1f ? zoomMult / view.Zoom : 1f);
         float cy = view.ViewYaw, cp = view.ViewPitch;
         bool press = false;
 
@@ -221,7 +269,11 @@ public sealed class SimAim
         {
             if (locked) Unlock();
         }
-        else if (!locked || (f.Id != lockId && (!gridMode || now - lastClickAt < 0.15f)))
+        // A player commits to the flick: while the primary submovement is still in flight another head can come
+        // nearer to the crosshair, and re-aiming on every change cancels the movement before it lands - the demo
+        // never finishes a flick and the heads expire one after the other. Keep the flick until it lands, then take
+        // the new target.
+        else if (!locked || (f.Id != lockId && cur == null && (!gridMode || now - lastClickAt < 0.15f)))
             Lock(f, now, view);
 
         float ex = 0, ey = 0, rDeg = 0.5f, tYaw = 0, tPitch = 0;
@@ -239,13 +291,21 @@ public sealed class SimAim
             // Bot drills: react to the enemy when it becomes visible (pre-aim the hidden position before that).
             if (botMode)
             {
-                bool vis = Session()?.LineOfSight(view.Eye, pt) ?? true;
+                bool vis = Session(view)?.LineOfSight(view.Eye, pt) ?? true;
                 if (vis && !visible)
                 {
                     visible = true;
                     visibleAt = now;
                     cur = null; primaryDone = false; pursuit = false; evalAt = -1; clickAt = -1;
                     reactUntil = now + Math.Max(0.12f, Gauss(p.Rt, p.RtSd));
+                }
+                else if (!vis && visible)
+                {
+                    // Back behind cover: stop the trigger and hold the angle again. Without this the demo kept
+                    // "seeing" a bot that had already gone back and fired through the pillar.
+                    visible = false;
+                    cur = null; primaryDone = false; pursuit = false; prefired = false;
+                    evalAt = clickAt = missCheckAt = -1; firing = false;
                 }
             }
         }
@@ -265,14 +325,27 @@ public sealed class SimAim
             }
             else if (now >= reactUntil)
             {
-                if (!primaryDone && cur == null) PlanPrimary(now, ex, ey, rDeg);
+                if (!primaryDone && cur == null) PlanPrimary(now, ex, ey, rDeg, view, dt);
                 else if (primaryDone && (pursuit || trackMode || sprayMode || transferMode))
                 {
                     // Continuous delayed pursuit for moving targets / sprays.
                     var (pex, pey, vx, vy) = Perceived(now - p.Delay * slowMul);
+                    // A pure PD: the velocity feed-forward follows the target and the proportional term closes the
+                    // remaining error. The aim point is where the target IS (the bullet lands in this very frame), so
+                    // no extra lead is added here - a lead would overshoot and make the crosshair oscillate.
                     float kv = p.Kv * MathF.Pow(Math.Min(1f, rho), 0.25f), kp = p.Kp * MathF.Pow(Math.Min(1f, rho), 0.3f);
                     float ux = kv * vx + kp * pex, uy = kv * vy + kp * pey;
-                    if (sprayMode && firing) uy -= p.Pull * Climb(now - burstStart - p.PullDelay);
+                    if ((sprayMode || transferMode) && firing && weapon != null)
+                    {
+                        // Feed-forward against the gun's ACTUAL heat (a rest between sprays only partly recovers it),
+                        // both axes of the fixed pattern; the delayed feedback above cleans up the rest.
+                        float heat = Session(view)?.Gun?.Heat ?? Math.Max(0f, (now - burstStart) * weapon.Rps);
+                        float back = Math.Max(0f, heat - weapon.Rps * 0.03f);
+                        float pitchRate = (WeaponDef.Lerp(weapon.Pitch, heat) - WeaponDef.Lerp(weapon.Pitch, back)) / 0.03f;
+                        float yawRate = (WeaponDef.Lerp(weapon.Yaw, heat) - WeaponDef.Lerp(weapon.Yaw, back)) / 0.03f;
+                        uy -= p.Pull * pitchRate;
+                        ux -= p.Pull * yawRate;
+                    }
                     dx += ux * dt; dy += uy * dt;
                     float jit = p.Jitter * noiseMul * (sprayMode ? 0.35f : 1f); // calmer hands while pulling a spray
                     if (jit > 0)
@@ -282,19 +355,19 @@ public sealed class SimAim
                     }
                     // Clicking modes: shoot when the head is under the crosshair (in Peek Practice, once the peeker plants).
                     bool settled = mode != "peek" || MathF.Sqrt(vx * vx + vy * vy) < 4f || now - visibleAt > 1.2f;
-                    if (Clicking && clickAt < 0 && now - lastClickAt > 0.22f && settled
+                    if (Clicking && clickAt < 0 && now - lastClickAt > Math.Max(0.22f, ClickGap) && settled
                         && MathF.Sqrt(ex * ex + ey * ey) <= p.Tol * rDeg)
-                        clickAt = now + Math.Max(0.02f, Gauss(p.Confirm, p.ConfirmSd));
+                    clickAt = now + Math.Max(p.ConfirmMin, Gauss(p.Confirm, p.ConfirmSd));
                     // Way off (e.g. a sharp reversal on a fast bot): a fresh corrective submovement.
                     if (cur == null && MathF.Sqrt(pex * pex + pey * pey) > Math.Max(3f, 6 * rDeg) && !trackMode)
-                        PlanCorrection(now, ex, ey, rDeg);
+                        PlanCorrection(now, ex, ey, rDeg, view, dt);
                 }
                 if (evalAt >= 0 && now >= evalAt && cur == null)
                 {
                     evalAt = -1;
-                    float err = MathF.Sqrt(ex * ex + ey * ey) + MathF.Abs(Gauss(0, 0.12f * rDeg));
-                    if (err <= p.Tol * rDeg || now - trialStart > 3.5f) clickAt = now + Math.Max(0.015f, Gauss(p.Confirm, p.ConfirmSd));
-                    else PlanCorrection(now, ex, ey, rDeg);
+                    float err = MathF.Sqrt(ex * ex + ey * ey) + MathF.Abs(Gauss(0, 0.12f * rDeg * p.Noise));
+                    if (err <= p.Tol * rDeg || (!p.Pro && now - trialStart > 3.5f)) clickAt = now + Math.Max(p.LandMin, Gauss(p.Confirm, p.ConfirmSd));
+                    else PlanCorrection(now, ex, ey, rDeg, view, dt);
                 }
             }
         }
@@ -342,12 +415,46 @@ public sealed class SimAim
         Ou(ref tremX, trem, 0.02f, dt); Ou(ref tremY, trem, 0.02f, dt);
         dx += tremX * dt; dy += tremY * dt;
 
-        // ---- trigger ----
-        bool held = false;
-        if (clickAt >= 0 && now >= clickAt && now - lastClickAt >= 0.11f && locked)
+        // ---- degrees → integer mouse counts (+y = down) ----
+        float ox = 0, oy = 0;
+        if (!float.IsFinite(dx) || !float.IsFinite(dy) || !(k > 0))
         {
-            press = true; held = true; clickAt = -1; lastClickAt = now;
-            missCheckAt = staticTargets ? now + 0.06f : -1;
+            // never hand the game a non-finite mouse move: drop this frame's motion and the noise state
+            dx = dy = 0; tremX = tremY = jitX = jitY = 0; cur = null;
+            if (!(k > 0)) return (Vector2.Zero, false, false);
+        }
+        else
+        {
+            cntX += dx / k; cntY += -dy / k;
+            if (!float.IsFinite(cntX) || !float.IsFinite(cntY)) cntX = cntY = 0;
+            ox = MathF.Truncate(cntX); oy = MathF.Truncate(cntY);
+            cntX -= ox; cntY -= oy;
+        }
+        // ---- trigger ----
+        // The drill can forbid the shot (bait / airborne / still moving): drop any click queued before the opening,
+        // so the first allowed shot is always aimed afresh instead of a stale click landing in a wall.
+        if (!mayFire) { clickAt = -1; missCheckAt = -1; }
+        bool held = false;
+        if (mayFire && clickAt >= 0 && now >= clickAt && now - lastClickAt >= ClickGap && locked)
+        {
+            // The shot leaves with THIS frame's mouse movement already applied and one frame of target motion ahead:
+            // validate the click against that, not against where the crosshair was when the click was queued.
+            float postYaw = cy + ox * k, postPitch = cp - oy * k;
+            var (_, _, tvx, tvy) = Perceived(now);
+            float eY = Mathf.Wrap((tYaw + tvx * dt) - postYaw, -180f, 180f);
+            float eP = (tPitch + tvy * dt) - postPitch;
+            // The head we aimed at must still be there: if it expired while the flick was in flight it already
+            // respawned somewhere else and the shot would fly into empty space.
+            bool stillThere = Session(view)?.Mode.TargetAlive(lockId) ?? true;
+            if (stillThere && MathF.Sqrt(eY * eY + eP * eP) <= p.Tol * rDeg)
+            {
+                press = true; held = true; clickAt = -1; lastClickAt = now; lastShotAt = now;
+                missCheckAt = staticTargets ? now + 0.06f : -1;
+            }
+            else
+            {
+                clickAt = -1; // the aim drifted: look again instead of wasting the shot
+            }
         }
         if (missCheckAt >= 0 && now >= missCheckAt)
         {
@@ -369,18 +476,8 @@ public sealed class SimAim
             press = firing && now - burstStart < 1e-4f;
         }
         else if (transferMode) { firing = held; }
+        if (!mayFire) { held = false; press = false; firing = false; }
 
-        // ---- degrees → integer mouse counts (+y = down) ----
-        if (!float.IsFinite(dx) || !float.IsFinite(dy) || !(k > 0))
-        {
-            // never hand the game a non-finite mouse move: drop this frame's motion and the noise state
-            dx = dy = 0; tremX = tremY = jitX = jitY = 0; cur = null;
-            if (!(k > 0)) return (Vector2.Zero, held, press);
-        }
-        cntX += dx / k; cntY += -dy / k;
-        if (!float.IsFinite(cntX) || !float.IsFinite(cntY)) cntX = cntY = 0;
-        float ox = MathF.Truncate(cntX), oy = MathF.Truncate(cntY);
-        cntX -= ox; cntY -= oy;
         return (new Vector2(ox, oy), held, press);
     }
 
@@ -393,8 +490,8 @@ public sealed class SimAim
     /// (skilled players commit to the click as the correction lands); otherwise look again after the feedback latency.</summary>
     void Land(float now, float ex, float ey, float r)
     {
-        float err = MathF.Sqrt(ex * ex + ey * ey) + MathF.Abs(Gauss(0, 0.12f * r));
-        if (Clicking && err <= p.Tol * r) clickAt = now + Math.Max(0.015f, Gauss(p.Confirm, p.ConfirmSd));
+        float err = MathF.Sqrt(ex * ex + ey * ey) + MathF.Abs(Gauss(0, 0.12f * r * p.Noise));
+        if (Clicking && err <= p.Tol * r) clickAt = now + Math.Max(p.LandMin, Gauss(p.Confirm, p.ConfirmSd));
         else evalAt = now + Math.Max(0.03f, Gauss(p.Lat, p.LatSd) * slowMul);
     }
     bool Clicking => !trackMode && !sprayMode && !transferMode;
@@ -430,11 +527,19 @@ public sealed class SimAim
         trialStart = now;
         firing = firing && transferMode;
         hist.Clear();
-        visible = !botMode || (Session()?.LineOfSight(view.Eye, f.Point) ?? true);
+        visible = !botMode || (Session(view)?.LineOfSight(view.Eye, f.Point) ?? true);
         visibleAt = now;
         var (ty, tp) = Angles(view.Eye, f.Point);
         bool predictable = gridMode || (mode == "spider" && MathF.Abs(ty) < 1f && MathF.Abs(tp) < 1f) || transferMode;
         reactUntil = now + Math.Max(0.1f, predictable ? Gauss(p.RtPred, p.RtSd * 0.7f) * slowMul : Gauss(p.Rt, p.RtSd));
+        if (p.Pro && transferMode) reactUntil = now; // a spray transfer cannot afford a second reaction between agents
+        // A pro keeps the flow in a continuous drill (kill one head, switch to the next): no reaction between the
+        // heads of the same drill, only before the first one. The same holds for the next target of a drill whose
+        // heads come one after the other (micro / click sequences) - a fresh reaction there would make the demo
+        // miss heads that are already on screen and let them expire.
+        // A target that appears after a pause (the next round of a peek drill, a reflex pop-up) is a new
+        // engagement: the pro reads it again.
+        if (p.Pro && (trackMode || now - lastShotAt < 0.45f)) reactUntil = now;
     }
 
     void Unlock()
@@ -470,7 +575,27 @@ public sealed class SimAim
         return (a.Ex - Mathf.Wrap(ownX, -180f, 180f) + vx * lead, a.Ey - ownY + vy * lead, vx, vy);
     }
 
-    void PlanPrimary(float now, float ex, float ey, float r)
+    /// <summary>How far the view drifts (yaw, pitch) while a submovement of this length is in flight: the recoil
+    /// recovers under the crosshair. The bullet leaves with the view, so the movement has to aim where the shot
+    /// will go, not where the crosshair is now.</summary>
+    Vector2 RecoilDrift(float seconds, PlayerView view)
+    {
+        if (Session(view)?.Gun is not { } gun) return Vector2.Zero;
+        var (rp, ry) = gun.RecoilAfter(seconds);
+        return new Vector2(view.RecoilYaw - ry, view.RecoilPitch - rp);
+    }
+
+    /// <summary>Recoil at the click frame, not at the end of the planned duration: the submovement is executed in
+    /// whole frames (it lands on the first frame past <paramref name="seconds"/>) and the click cannot go before
+    /// ClickGap has elapsed since the last shot. The heat recovers once per frame until the trigger is pulled.</summary>
+    float ClickLead(float seconds, float dt, float now)
+    {
+        float n = MathF.Ceiling(MathF.Max(0f, seconds) / dt - 1e-3f);
+        if (Clicking) n = MathF.Max(n, MathF.Ceiling(MathF.Max(0f, lastClickAt + ClickGap - now) / dt - 1e-3f));
+        return MathF.Max(1f, n) * dt;
+    }
+
+    void PlanPrimary(float now, float ex, float ey, float r, PlayerView view, float dt)
     {
         // Moving target: aim where it will be at the end of the movement.
         var (_, _, vx, vy) = Perceived(now - 0.05f);
@@ -478,6 +603,9 @@ public sealed class SimAim
         float mt = Mt(A0, r);
         float gx = ex, gy = ey;
         if (!staticTargets) { gx += vx * mt * 0.9f; gy += vy * mt * 0.9f; }
+        // The recoil recovers while the arm is moving: lead it, like a player who pulls the view down as it rises.
+        var drift = RecoilDrift(ClickLead(mt, dt, now), view);
+        gx += drift.X; gy += drift.Y;
         float A = MathF.Sqrt(gx * gx + gy * gy);
         if (A < 0.6f * r && !sprayMode)
         {
@@ -507,18 +635,20 @@ public sealed class SimAim
         cur = m;
     }
 
-    void PlanCorrection(float now, float ex, float ey, float r)
+    void PlanCorrection(float now, float ex, float ey, float r, PlayerView view, float dt)
     {
-        float noise = 0.12f * r;
-        float px = ex + Gauss(0, noise), py = ey + Gauss(0, noise);
+        float noise = 0.12f * r * p.Noise;
+        float mt = Math.Max(0.07f, (0.07f + 0.03f * MathF.Log2(1 + MathF.Sqrt(ex * ex + ey * ey) / (2 * Math.Max(0.15f, r)))) * slowMul * Gauss(1, 0.1f * p.Noise));
+        var drift = RecoilDrift(ClickLead(mt, dt, now), view);
+        float px = ex + drift.X + Gauss(0, noise), py = ey + drift.Y + Gauss(0, noise);
         float E = MathF.Sqrt(px * px + py * py);
         float gain = Gauss(p.CGain * MathF.Pow(rho, 0.3f), p.CGainSd * Math.Max(1, noiseMul));
-        float perp = Gauss(0, 0.1f * E * noiseMul);
+        float perp = Gauss(0, 0.1f * E * noiseMul * p.Noise);
         float ux = E > 0 ? px / E : 1, uy = E > 0 ? py / E : 0;
         cur = new Move
         {
             T0 = now,
-            Mt = Math.Max(0.07f, (0.07f + 0.03f * MathF.Log2(1 + E / (2 * Math.Max(0.15f, r)))) * slowMul * Gauss(1, 0.1f)),
+            Mt = mt,
             Dx = px * gain - uy * perp,
             Dy = py * gain + ux * perp,
         };
@@ -530,6 +660,10 @@ public sealed class SimAim
         float id = MathF.Log2(1 + A / (2 * Math.Max(0.2f, r)));
         // Low sens: wide flicks become arm-limited (slower, more so the wider they are).
         float arm = slowMul > 1 ? 1 + (slowMul - 1) * Math.Min(1.5f, A / 20f) : 1;
-        return Math.Max(0.08f, (p.MtA + p.MtB * id) * arm * Gauss(1, 0.08f));
+        if (p.Pro && transferMode) return Math.Max(0.04f, (p.MtA + p.MtB * id) * 0.42f); // drag inside one bullet interval
+        // In a hold-fire drill the move from one head to the next is a short adjustment, not a full flick: the pro
+        // arrives early and keeps the crosshair on the head (the drill scores the time on target while firing).
+        if (p.Pro && trackMode) return Math.Max(0.05f, (p.MtA + p.MtB * id) * 0.62f);
+        return Math.Max(0.08f, (p.MtA + p.MtB * id) * arm * Gauss(1, 0.08f * p.Noise));
     }
 }

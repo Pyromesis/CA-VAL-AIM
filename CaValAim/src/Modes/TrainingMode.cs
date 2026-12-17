@@ -78,6 +78,12 @@ public abstract class TrainingMode
     public virtual bool Is2D => false;
     /// <summary>The drill preview can show the simulated player playing it (false for drills that need a person).</summary>
     public virtual bool PreviewDemo => !Is2D;
+    /// <summary>Preview only: whether the simulated player may pull the trigger right now. Drills where shooting at the
+    /// wrong moment is the mistake being taught (jump / jiggle peeks, bait peeks) hold fire until the real opening.</summary>
+    public virtual bool DemoMayFire => true;
+    /// <summary>The drill is cleared by holding the trigger on the target (it never pulls the trigger): its score is
+    /// the time on target while firing, not the shots.</summary>
+    public virtual bool HoldFire => false;
     /// <summary>Clicking the card opens the drill preview first. Drills on a VALORANT map (the Map category, Flash Dodge,
     /// Sound Lock) start right away: a preview would build the whole map twice (popup + START), about double the video memory.</summary>
     public virtual bool HasPreview => Map == null;
@@ -103,6 +109,9 @@ public abstract class TrainingMode
 
     /// <summary>What the player should be aiming at right now (recorded every frame for the aim coach).</summary>
     public virtual AimFocus? Focus => null;
+    /// <summary>Is the target with this id still on the range? Drills whose heads expire give every spawn a new id,
+    /// so the answer is false as soon as the head is gone (the drill preview uses it to never shoot at a stale head).</summary>
+    public virtual bool TargetAlive(int id) => true;
     /// <summary>Feet of the enemies still to be found (map drills): the guide draws the walk to the nearest one while none
     /// is in sight (Settings → Guide line, <see cref="GameSession"/>.GuideSession.cs).</summary>
     public virtual IEnumerable<Vector3> GuideTargets => Array.Empty<Vector3>();

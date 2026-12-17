@@ -30,6 +30,9 @@ public sealed class ArsenalMode : BotMode
     public override bool InfiniteAmmo => false;
     public override bool InfiniteReserve => true;
     public override string SimKind => "bot";
+    /// <summary>The drill preview needs a target: the dummy whose head is closest to the crosshair (the lane dividers
+    /// can hide the far ones, so only the visible dummies are considered).</summary>
+    public override AimFocus? Focus => NearestHead(dummies.Where(b => b != null && GodotObject.IsInstanceValid(b) && !b.Dead).Select(b => b!));
 
     static readonly float[] Distances = { 10f, 20f, 30f, 50f };
     // Dev "--weapon odin": start with that gun (viewmodel screenshots).

@@ -296,10 +296,16 @@ public sealed class FlickVariantMode : TrainingMode
     public override string Category => v.Category;
     public override int? PreferredTier => v.Id.StartsWith("sc-", StringComparison.Ordinal) ? 2 : null;
     public override string SimKind => v.ContactSeconds > 0 ? "track"
-        : (v.Id.StartsWith("sc-", StringComparison.Ordinal) && (v.Drift > 0 || v.VerticalDrift > 0)) ? "bot" : "static";
+        : v.Drift != 0 || v.VerticalDrift != 0 || v.DriftWidth > 0 ? "bot" : "static"; // moving heads need pursuit, not a locked point
     public override bool UsesHeadshots => false;
     public override bool SupportsAdaptive => v.SupportsAdaptiveClicking;
     public override bool Movement => v.SideStep;
+    public override bool HoldFire => v.ContactSeconds > 0;
+    public override bool TargetAlive(int id)
+    {
+        for (int i = 0; i < ids.Length; i++) if (ids[i] == id) return true;
+        return false;
+    }
     public bool RegeneratingTargets => v.RegenSeconds > 0;
     public override bool WeaponSlots => !v.SideStep && Weapon != WeaponKind.None;
     public override bool SingleClick => v.TapOnly && v.ContactSeconds <= 0;
@@ -324,6 +330,20 @@ public sealed class FlickVariantMode : TrainingMode
     {
         get
         {
+            // A drill whose heads expire asks for a queue, not a chase: the head that is closest to dying comes
+            // first, so no head is left behind while the crosshair hops between the nearest ones. The drill preview
+            // shows that (it is the technique the task asks for); a live player is scored on what is under the
+            // crosshair, so its focus stays the nearest head.
+            if (G.Demo && v.Life > 0)
+            {
+                int oldest = -1; float age = float.MinValue;
+                for (int i = 0; i < t.Length; i++)
+                {
+                    float a = Now - t[i].SpawnTime;
+                    if (a > age) { age = a; oldest = i; }
+                }
+                if (oldest >= 0) return new AimFocus(ids[oldest], t[oldest].GlobalPosition, t[oldest].Radius);
+            }
             int best = -1; float bestA = float.MaxValue;
             for (int i = 0; i < t.Length; i++)
             {
@@ -365,7 +385,7 @@ public sealed class FlickVariantMode : TrainingMode
                 yaw = centre + R(-v.Yaw, v.Yaw);
                 pitch = v.Pattern switch
                 {
-                    AimPattern.Horizontal => R(0f, 1.2f),
+                    AimPattern.Horizontal => 0f, // strictly head height: every target sits on the same horizontal line
                     _ => R(lo, hi),
                 };
                 if (v.Pattern == AimPattern.Vertical) yaw = R(-Mathf.Min(8f, v.Yaw), Mathf.Min(8f, v.Yaw));
@@ -373,7 +393,25 @@ public sealed class FlickVariantMode : TrainingMode
                 bool farEnough = first || AngleFromCrosshair(p) >= v.MinAngle;
                 bool apart = true;
                 for (int j = 0; j < t.Length; j++) if (j != i && t[j] != null && t[j].Position.DistanceTo(p) < v.Radius * 4f) apart = false;
-                if (farEnough && apart) break;
+                // A head behind a wall can neither be seen nor shot. The wall panels are visual only, so they never
+                // block the shot; the free-standing heads must stay in the open.
+                bool visible = v.Walls > 0 || G.LineOfSight(G.View.Eye, p);
+                if (farEnough && apart && visible) break;
+            }
+            if (v.Walls == 0 && !G.LineOfSight(G.View.Eye, PositionFor(yaw, pitch, d, 0)))
+            {
+                // Every candidate was blocked (the view drifted until the cone sat behind a wall): put the head in
+                // the drill's own cone, in front of the range, where it can be seen and hit.
+                for (int k = 0; k < 40; k++)
+                {
+                    yaw = R(-v.Yaw, v.Yaw);
+                    pitch = v.Pattern == AimPattern.Horizontal ? 0f : R(lo, hi);
+                    var p = PositionFor(yaw, pitch, d, 0);
+                    bool farEnough = first || AngleFromCrosshair(p) >= v.MinAngle;
+                    bool apart = true;
+                    for (int j = 0; j < t.Length; j++) if (j != i && t[j] != null && t[j].Position.DistanceTo(p) < v.Radius * 4f) apart = false;
+                    if (farEnough && apart && G.LineOfSight(G.View.Eye, p)) break;
+                }
             }
         }
         float wallYaw = v.Walls > 0 ? (i % v.Walls) * (360f / v.Walls) : 0;
@@ -408,7 +446,7 @@ public sealed class FlickVariantMode : TrainingMode
                     ? v.DriftWidth * Mathf.Sin(age * drift[i] / v.DriftWidth)
                     : drift[i] * 0.42f * Mathf.Sin(age * 2.4f);
                 var p = home[i] + new Vector3(horizontal,
-                    v.VerticalDrift * (Mathf.Sin(age * 3.1f + i) - Mathf.Sin(i)), 0);
+                    (v.Pattern == AimPattern.Horizontal ? 0f : v.VerticalDrift) * (Mathf.Sin(age * 3.1f + i) - Mathf.Sin(i)), 0);
                 p.Y = Math.Max(v.Radius + 0.03f, p.Y);
                 t[i].Position = p;
             }
@@ -513,11 +551,15 @@ public sealed class MicroVariantMode : TrainingMode
     public override string Description => v.DisplayDescription;
     public override string Category => v.Category;
     public override int? PreferredTier => v.Id.StartsWith("sc-", StringComparison.Ordinal) ? 2 : null;
-    public override string SimKind => v.Id.StartsWith("sc-", StringComparison.Ordinal) && (v.Drift > 0 || v.VerticalDrift > 0)
-        ? "bot" : "static";
+    public override string SimKind => v.Drift != 0 || v.VerticalDrift != 0 ? "bot" : "static"; // drifting heads need pursuit
     public override bool SingleClick => v.TapOnly;
     public override bool SupportsAdaptive => v.SupportsAdaptiveClicking;
     public override WeaponKind Weapon => v.TapOnly ? WeaponKind.None : base.Weapon;
+    public override bool TargetAlive(int id)
+    {
+        for (int i = 0; i < ids.Length; i++) if (ids[i] == id) return true;
+        return false;
+    }
 
     Target[] t = Array.Empty<Target>();
     int[] ids = Array.Empty<int>();
@@ -531,6 +573,18 @@ public sealed class MicroVariantMode : TrainingMode
     {
         get
         {
+            // Same queue rule as the flick drills: in a demo of a drill whose heads expire, the head closest to
+            // dying is the next one to clear.
+            if (G.Demo && v.Life > 0)
+            {
+                int oldest = -1; float age = float.MinValue;
+                for (int i = 0; i < t.Length; i++)
+                {
+                    float a = Now - t[i].SpawnTime;
+                    if (a > age) { age = a; oldest = i; }
+                }
+                if (oldest >= 0) return new AimFocus(ids[oldest], t[oldest].GlobalPosition, t[oldest].Radius);
+            }
             int best = -1; float bestA = float.MaxValue;
             for (int i = 0; i < t.Length; i++)
             {
@@ -567,6 +621,22 @@ public sealed class MicroVariantMode : TrainingMode
     void Next(int i)
     {
         float off = R(v.OffMin, v.OffMax);
+        if (v.Pattern == AimPattern.Horizontal)
+        {
+            // A head-line drill never leaves the line: steps are yaw-only, and the edge of the patch flips the
+            // direction instead of the generic "back toward the centre" step below (which would change the pitch).
+            float side = Rng.Next(2) == 0 ? -1f : 1f;
+            float nx = yaw + side * off;
+            if (MathF.Abs(nx) > PatchYaw) nx = yaw - side * off;
+            if (MathF.Abs(nx) > PatchYaw) nx = Mathf.Clamp(nx, -PatchYaw, PatchYaw);
+            if (i == 0) Place(0, nx, pitch);
+            else
+            {
+                float o2 = R(v.OffMin, v.OffMax), cx = yaw + (Rng.Next(2) == 0 ? -o2 : o2);
+                Place(i, Mathf.Clamp(cx, -PatchYaw, PatchYaw), pitch);
+            }
+            return;
+        }
         float ny = yaw, np = pitch;
         for (int k = 0; k < 24; k++)
         {
@@ -607,7 +677,7 @@ public sealed class MicroVariantMode : TrainingMode
             {
                 float age = Now - t[i].SpawnTime;
                 var p = home[i] + new Vector3(drift[i] * 0.6f * Mathf.Sin(age * 2.6f),
-                    v.VerticalDrift * (Mathf.Sin(age * 3.1f + i) - Mathf.Sin(i)), 0);
+                    (v.Pattern == AimPattern.Horizontal ? 0f : v.VerticalDrift) * (Mathf.Sin(age * 3.1f + i) - Mathf.Sin(i)), 0);
                 p.Y = Math.Max(v.Radius + 0.03f, p.Y);
                 t[i].Position = p;
             }
@@ -677,6 +747,11 @@ public sealed class ReflexVariantMode : TrainingMode
     public override string SimKind => "static";
     public override bool SingleClick => v.TapOnly;
     public override WeaponKind Weapon => v.TapOnly ? WeaponKind.None : base.Weapon;
+    public override bool TargetAlive(int id)
+    {
+        for (int i = 0; i < ids.Length; i++) if (ids[i] == id) return true;
+        return false;
+    }
 
     Target[] heads = Array.Empty<Target>();
     bool[] up = Array.Empty<bool>();
@@ -721,15 +796,7 @@ public sealed class ReflexVariantMode : TrainingMode
             float d = R(v.DistMin, v.DistMax);
             float lo = Mathf.Max(v.PitchMin, VariantMath.Floor(G.View.Eye.Y, d, v.Radius));
             float hi = Mathf.Max(lo + 0.5f, v.PitchMax);
-            var pos = Vector3.Zero;
-            float a = 0;
-            for (int k = 0; k < 40; k++)
-            {
-                pos = G.View.Eye + PlayerView.Dir(G.View.ViewYaw + R(-v.Yaw, v.Yaw), R(lo, hi)) * d;
-                a = AngleFromCrosshair(pos);
-                bool apart = i == 0 || heads[0].Position.DistanceTo(pos) > v.Radius * 6f;
-                if (a >= v.MinAngle && apart) break;
-            }
+            Spot(i, d, lo, hi, out var pos, out float a);
             heads[i].Position = pos;
             heads[i].Visible = true;
             heads[i].SpawnTime = Now;
@@ -741,6 +808,33 @@ public sealed class ReflexVariantMode : TrainingMode
             Event("target_spawn", ids[i], a);
         }
         window = v.Window + 0.008f * maxA;
+    }
+
+    /// <summary>
+    /// Where a head pops up: in front of the player's current view (the drill follows where the player looks), but
+    /// never behind a wall. The view drifts while the drill runs, and a head that pops up behind the range's back
+    /// wall can neither be seen nor shot - a dead target, not a reflex test.
+    /// </summary>
+    bool Spot(int i, float d, float lo, float hi, out Vector3 pos, out float a)
+    {
+        for (int k = 0; k < 40; k++)
+        {
+            pos = G.View.Eye + PlayerView.Dir(G.View.ViewYaw + R(-v.Yaw, v.Yaw), R(lo, hi)) * d;
+            a = AngleFromCrosshair(pos);
+            bool apart = i == 0 || heads[0].Position.DistanceTo(pos) > v.Radius * 6f;
+            if (a >= v.MinAngle && apart && G.LineOfSight(G.View.Eye, pos)) return true;
+        }
+        // The player is facing a wall: the head pops up in the drill's own cone, in front of the range.
+        for (int k = 0; k < 40; k++)
+        {
+            pos = G.View.Eye + PlayerView.Dir(R(-v.Yaw, v.Yaw), R(lo, hi)) * d;
+            a = AngleFromCrosshair(pos);
+            bool apart = i == 0 || heads[0].Position.DistanceTo(pos) > v.Radius * 6f;
+            if (a >= v.MinAngle && apart && G.LineOfSight(G.View.Eye, pos)) return true;
+        }
+        pos = G.View.Eye + PlayerView.Dir(0f, hi) * d;
+        a = AngleFromCrosshair(pos);
+        return false;
     }
 
     void Hide(int i)

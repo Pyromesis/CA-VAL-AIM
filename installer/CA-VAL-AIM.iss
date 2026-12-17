@@ -126,7 +126,9 @@ SignedUninstaller=yes
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
-Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
+; Checked by default: the app is a game, the desktop shortcut is part of the install (a silent update re-creates it
+; too, which repairs a shortcut the user deleted).
+Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 
 [InstallDelete]
 ; Upgrades: drop the previous version's .NET assemblies so no stale DLL survives next to the new ones.
@@ -144,9 +146,11 @@ Filename: "{app}\install.ini"; Section: "CA-VAL-AIM"; Key: "Mode"; String: "{cod
 Type: files; Name: "{app}\install.ini"
 
 [Icons]
-Name: "{group}\CA-VAL-AIM"; Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"; Comment: "Aim trainer with your own VALORANT settings"
-Name: "{group}\CA-VAL-AIM (safe graphics)"; Filename: "{app}\{#AppExe}"; Parameters: "--rendering-method gl_compatibility"; WorkingDir: "{app}"; Comment: "Starts CA-VAL-AIM with the OpenGL Compatibility renderer, for graphics drivers that crash or show a black screen"
-Name: "{autodesktop}\CA-VAL-AIM"; Filename: "{app}\{#AppExe}"; WorkingDir: "{app}"; Tasks: desktopicon
+; IconFilename: the shortcut takes the icon embedded in the exe (the app ships its logo as the exe's icon resource).
+; Without it the shortcut inherits the exe's default icon, which is not always the one the user sees in the app.
+Name: "{group}\CA-VAL-AIM"; Filename: "{app}\{#AppExe}"; IconFilename: "{app}\{#AppExe}"; IconIndex: 0; WorkingDir: "{app}"; Comment: "Aim trainer with your own VALORANT settings"
+Name: "{group}\CA-VAL-AIM (safe graphics)"; Filename: "{app}\{#AppExe}"; IconFilename: "{app}\{#AppExe}"; IconIndex: 0; Parameters: "--rendering-method gl_compatibility"; WorkingDir: "{app}"; Comment: "Starts CA-VAL-AIM with the OpenGL Compatibility renderer, for graphics drivers that crash or show a black screen"
+Name: "{autodesktop}\CA-VAL-AIM"; Filename: "{app}\{#AppExe}"; IconFilename: "{app}\{#AppExe}"; IconIndex: 0; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\{#AppExe}"; Description: "{cm:LaunchProgram,CA-VAL-AIM}"; Flags: nowait postinstall skipifsilent runasoriginaluser

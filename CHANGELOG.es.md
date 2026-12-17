@@ -2,6 +2,23 @@
 
 ## [Sin publicar]
 
+## [2.21.5] - 2026-12-17
+
+### Añadido
+
+- **Opciones → Vídeo → «Mostrar FPS + ms»**: lectura opcional y persistente de los fotogramas por segundo y el tiempo por fotograma (ms) arriba a la derecha durante los ejercicios. El contador de FPS propio de VALORANT sigue funcionando por separado.
+
+### Cambiado
+
+- **Las previews de los ejercicios ahora juegan como un pro impecable en todos los ejercicios con demo**: el jugador simulado usa la técnica óptima de cada familia (flicks, microajustes, tracking, sprays, transferencias, asomos contra bots), compensa la recuperación del retroceso del arma mientras apunta, atiende primero a los blancos que caducan y nunca dispara señuelos ni disparos en movimiento. Los ejercicios de mantener el disparo se indican como tales con su tiempo sobre el blanco.
+
+### Corregido
+
+- **Caídas de FPS al reiniciar, en juego libre y en tareas**: el menú ya no se limita a 60 FPS cuando el jugador no ha fijado un tope (solo el ejercicio en pausa y la pantalla de resultados bajan a 60), el límite en segundo plano sigue todas las notificaciones de foco/minimizado de la ventana, y el tope de fotogramas se aplica cuando la nueva sesión ya controla la pantalla en vez de competir con el reinicio del ejercicio. Además, las vistas del arma y los entornos se reutilizan entre ejercicios en lugar de reconstruirse.
+- **«Técnica: línea a la altura de la cabeza» es estrictamente horizontal** tanto en el ejercicio como en su preview (todas las cabezas a la misma altura).
+- **Los blancos de las previews ya no caducan ni se quedan sin impactar** en los ejercicios de micro/reflejos/arsenal/jigglepeek/caducidad: la demo se compromete con el flick, valida cada clic contra la cabeza aún viva y coloca los blancos de reflejos solo donde se ven desde el asomo.
+- **El acceso directo del escritorio lleva el icono de la app**: el instalador ahora crea el acceso directo del escritorio por defecto y fija explícitamente el logo de la app como icono en todos los accesos que crea.
+
 ## [2.21.4] - 2026-12-13
 
 ### Corregido

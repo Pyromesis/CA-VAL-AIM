@@ -18,6 +18,9 @@ public sealed class WeaponController
     public WeaponDef Def { get; private set; }
     /// <summary>Pause menu option: off means the camera no longer climbs with the spray; the error cone remains.</summary>
     public bool RecoilOn = true;
+    /// <summary>Drill preview only: a perfectly controlled weapon. The random error cone is dropped (the recoil pattern,
+    /// its compensation and the chart stay exactly the same), so the demo shows the optimal line instead of the dice roll.</summary>
+    public bool Precision;
     public int Ammo, Reserve;
     public float ReloadLeft;
     public bool Reloading => ReloadLeft > 0;
@@ -30,6 +33,7 @@ public sealed class WeaponController
     int sprayShots;
     int side = -1;           // reconstructed patterns: which way the drift starts
     float sideBlend = -1;
+    float crouchMul = 1f, runMul = 1f;   // the multipliers of the last applied recoil
     public float SpreadNow;  // current error cone (degrees) — for the crosshair firing-error lines
     public float Heat => heat;
     public event Action? Fired;
@@ -141,17 +145,34 @@ public sealed class WeaponController
 
     void ApplyViewRecoil(PlayerView view, Mover mover, bool movementMode)
     {
-        float crouchMul = mover.Crouching && mover.Speed < 0.5f ? 0.85f : 1f;
-        float runMul = movementMode && mover.Speed > mover.WalkMax ? 1.8f : 1f;
+        crouchMul = mover.Crouching && mover.Speed < 0.5f ? 0.85f : 1f;
+        runMul = movementMode && mover.Speed > mover.WalkMax ? 1.8f : 1f;
         view.RecoilPitch = RecoilOn ? WeaponDef.Lerp(Def.Pitch, heat) * runMul : 0f;
         view.RecoilYaw = !RecoilOn ? 0f : Def.FixedRecoil
             ? WeaponDef.Lerp(Def.Yaw, heat) * crouchMul
             : sideBlend * WeaponDef.Lerp(Def.Yaw, yawHeat) * crouchMul;
-
+        viewPitchNow = view.RecoilPitch;
+        viewYawNow = view.RecoilYaw;
     }
+
+    /// <summary>The view recoil (pitch, yaw) the gun will have after <paramref name="seconds"/> of cooling down.
+    /// The bullet leaves with the view, so a player (and the simulated one) has to lead the recoil's recovery:
+    /// the movement has to know where the crosshair will be when the shot goes.</summary>
+    public (float Pitch, float Yaw) RecoilAfter(float seconds)
+    {
+        if (!RecoilOn || seconds <= 0) return (viewPitchNow, viewYawNow);
+        float h = Recover(heat, seconds, Def.RecoveryTime);
+        float yh = Recover(yawHeat, seconds, Def.RecoveryTime);
+        float pitch = WeaponDef.Lerp(Def.Pitch, h) * runMul;
+        float yaw = (Def.FixedRecoil ? WeaponDef.Lerp(Def.Yaw, h) : sideBlend * WeaponDef.Lerp(Def.Yaw, yh)) * crouchMul;
+        return (pitch, yaw);
+    }
+
+    float viewPitchNow, viewYawNow;
 
     float CurrentError(Mover mover, bool movementMode)
     {
+        if (Precision) return 0f;
         float err;
         if (Def.Sniper) err = Scoped ? 0f : Def.FirstShotHip;
         else

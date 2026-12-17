@@ -82,6 +82,15 @@ public partial class MuzzleFlash : Node3D
 
     float R(float a, float b) => a + (float)rng.NextDouble() * (b - a);
 
+    /// <summary>Back to the resting state (viewmodel reused for a new run).</summary>
+    public void Reset()
+    {
+        t = 99f; Fill = 0f; lastK = -1f;
+        starMat.SetShaderParameter("intensity", 0f);
+        sideMat.SetShaderParameter("intensity", 0f);
+        star.Visible = side.Visible = light.Visible = false;
+    }
+
     public void Fire()
     {
         t = 0f;

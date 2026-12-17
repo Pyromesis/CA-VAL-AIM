@@ -40,21 +40,41 @@ public partial class GameSession
     /// <summary>Puts <paramref name="def"/> in hand: a fresh gun and viewmodel (none for null / 2D drills).</summary>
     void Equip(WeaponDef? def)
     {
-        if (viewmodel != null && IsInstanceValid(viewmodel)) viewmodel.QueueFree();
-        viewmodel = null;
         weaponDef = def;
         // Match simulations (spray, deathmatch, map drills) always climb, whatever the pause-menu setting says.
         Gun = def != null ? new WeaponController(def)
         {
             RecoilOn = Mode.ForcedRecoil || (SessionRecoil ?? Main.I.Settings.RecoilEnabled),
+            Precision = Demo, // the preview shows the optimal line: no random error cone, same recoil pattern
         } : null;
         Mover.Hold(def); // the gun sets the run / walk / crouch / aimed speeds and the accuracy deadzone
         if (def != null && !Mode.Is2D && Main.I.Settings.ViewModel)
         {
-            viewmodel = Viewmodel.Create(def.Kind, Main.I.Settings.LeftHandedWeapon);
-            cam.AddChild(viewmodel);
+            AttachViewmodel(def);
             Gun!.Fired += () => viewmodel?.OnFire();
         }
+        else ParkViewmodel();
+    }
+
+    /// <summary>Puts the gun's viewmodel on the camera, reusing the current one (same weapon) or a parked build.</summary>
+    void AttachViewmodel(WeaponDef def)
+    {
+        bool left = Main.I.Settings.LeftHandedWeapon;
+        if (viewmodel != null && IsInstanceValid(viewmodel) && viewmodel.Matches(def.Kind, left) && viewmodel.GetParent() == cam)
+        {
+            viewmodel.ResetForRun();
+            return;
+        }
+        ParkViewmodel();
+        viewmodel = Viewmodel.Acquire(def.Kind, left);
+        cam.AddChild(viewmodel);
+    }
+
+    /// <summary>Keeps the viewmodel in the cross-session pool (or clears it). Call before the session is freed.</summary>
+    public void ParkViewmodel()
+    {
+        if (viewmodel != null && IsInstanceValid(viewmodel)) Viewmodel.Park(viewmodel);
+        viewmodel = null;
     }
 
     public void SwitchWeapon(WeaponKind kind)

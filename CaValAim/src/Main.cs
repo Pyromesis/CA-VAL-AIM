@@ -427,10 +427,11 @@ public partial class Main : Node
         // the dev flag --no-transitions asks for instant switches (pixel-exact screenshots).
         Image? still = screen != null && IsInstanceValid(screen) && !noTransitions &&
             screen is not GameSession && n is not GameSession ? ScreenFade.Capture(GetViewport()) : null;
+        if (screen is GameSession oldSession) oldSession.ParkViewmodel(); // keep the gun build for the next drill
         screen?.QueueFree();
         screen = n;
+        inGame = n is GameSession; // before AddChild: the session's _Ready restarts the drill and asks for the frame rate
         AddChild(n);
-        inGame = n is GameSession;
         ApplyFps();
         foreach (var c in GetChildren()) if (c is ScreenFade old) old.QueueFree();
         if (still != null) AddChild(new ScreenFade(still));
@@ -575,10 +576,10 @@ public partial class Main : Node
         // Capping Engine.MaxFps at the refresh rate alongside mailbox measured as ~1 queued frame plus severe
         // judder in Godot (mailbox needs >=2x headroom to replace the pending frame instead of waiting on it).
         int ceiling = cap > 0 ? cap : 0;
-        // The menu has no gameplay to smooth: 60 is plenty and leaves the GPU idle between drills. The same goes for a
-        // paused drill and its results screen, which used to keep rendering at the full in-game rate.
+        // Only a paused drill and its results screen idle at 60: they used to keep rendering at the full in-game rate.
+        // The menus are NOT capped: with no explicit cap the app runs uncapped in the foreground, exactly like a drill.
         bool idleGame = screen is GameSession { State: GameSession.St.Paused or GameSession.St.Results };
-        if (!inGame || idleGame) ceiling = ceiling <= 0 ? 60 : Math.Min(ceiling, 60);
+        if (idleGame) ceiling = ceiling <= 0 ? 60 : Math.Min(ceiling, 60);
         // In the background (alt-tabbed to VALORANT, minimised) nobody is looking: a few frames per second keep the
         // window alive and give the CPU and GPU back to the game.
         if (!appFocused) ceiling = ceiling <= 0 ? BackgroundFps : Math.Min(ceiling, BackgroundFps);
@@ -614,9 +615,39 @@ public partial class Main : Node
 
     int throwTest;
 
+    // Dev-only "--hitches": logs every frame that took noticeably longer than the previous one, with the GC counters
+    // and the current screen state, to find frame drops in real GPU runs (dev has no vsync and no fps cap).
+    internal static readonly bool DevHitches = CmdLine.Has("--hitches");
+    ulong hitchLastUsec;
+    int hitchLastGc0, hitchLastGc1, hitchLastGc2;
+
+    void HitchTick()
+    {
+        ulong now = Time.GetTicksUsec();
+        if (hitchLastUsec > 0)
+        {
+            ulong us = now - hitchLastUsec;
+            int g0 = GC.CollectionCount(0), g1 = GC.CollectionCount(1), g2 = GC.CollectionCount(2);
+            int d0 = g0 - hitchLastGc0, d1 = g1 - hitchLastGc1, d2 = g2 - hitchLastGc2;
+            if (us >= 20000 || d2 > 0)
+            {
+                string state = screen switch
+                {
+                    GameSession gs => $"{gs.Mode?.Key} state={gs.State} t={gs.Now:0.00}",
+                    null => "none",
+                    _ => screen.GetType().Name,
+                };
+                GD.Print($"[hitch] {us / 1000.0:0.0}ms gc={d0}/{d1}/{d2} total={g0}/{g1}/{g2} heap={GC.GetTotalMemory(false) / 1024}KB {state}");
+            }
+            hitchLastGc0 = g0; hitchLastGc1 = g1; hitchLastGc2 = g2;
+        }
+        hitchLastUsec = now;
+    }
+
     public override void _Process(double delta)
     {
         if (singleInstanceExit) return;
+        if (Dev && DevHitches) HitchTick();
         SingleInstance.Poll(); // a second launch asked this copy to come to the front (no-op unless this copy holds the lock)
         UpdateCheck.Poll(); // picks up the background update check's answer (cheap when idle)
         Updater.Poll();     // background update download / install (cheap when idle)
@@ -664,6 +695,7 @@ public partial class Main : Node
     public override void _ExitTree()
     {
         Analysis.LocalModelManager.StopDefault();
+        CaValAim.Game.Weapon.Viewmodel.ClearParked();
         MapArt.Clear();
         World.RealMap.ClearPreloaded();
         if (I == this) Log.Info(BugReport.CleanExit);
@@ -672,9 +704,14 @@ public partial class Main : Node
     public override void _Notification(int what)
     {
         if (what == NotificationWMCloseRequest && !singleInstanceExit) Settings.Save();
-        if ((what == NotificationApplicationFocusOut || what == NotificationApplicationFocusIn) && !singleInstanceExit)
+        // Focus in / out (and the window's own focus, which Windows reports separately) decide the background cap.
+        if (!singleInstanceExit && (what == NotificationApplicationFocusIn || what == NotificationApplicationFocusOut
+            || what == NotificationWMWindowFocusIn || what == NotificationWMWindowFocusOut))
         {
-            appFocused = what == NotificationApplicationFocusIn;
+            bool focused = what == NotificationApplicationFocusIn || what == (int)NotificationWMWindowFocusIn;
+            // A minimised window doesn't always raise a focus notification: ask the window server.
+            if (focused && DisplayServer.WindowGetMode() == DisplayServer.WindowMode.Minimized) focused = false;
+            appFocused = focused;
             // Deferred: a running drill pauses itself on the same notification, and the cap depends on its state.
             Callable.From(ApplyFps).CallDeferred();
         }

@@ -87,6 +87,9 @@ public sealed class PeekMixMode : BotMode
     bool active;
     float nextAt, expires, lastKill = -1;
     public override AimFocus? Focus => NearestHead(opponents.Where(x => x.Alive).Select(x => x.Body));
+    /// <summary>A flawless holder never shoots the bait (that is exactly what converts it into a punish): the preview
+    /// waits for the real commit before firing.</summary>
+    public override bool DemoMayFire => opponents.Any(x => x.Alive && (!x.Bait || x.Converted));
     protected override void Setup()
     {
         nextAt = 1f; Event("peek_config", Tier, 3);

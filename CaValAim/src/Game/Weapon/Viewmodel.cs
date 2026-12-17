@@ -61,6 +61,57 @@ public partial class Viewmodel : Node3D
         return v;
     }
 
+    // Built viewmodels are expensive (procedural meshes + materials: tens of ms, and ~1 s the first time), so the
+    // last one of each weapon is kept detached and handed to the next session that equips it. Restart and switching
+    // between drills of the same gun no longer rebuild it (and no longer allocate a new one every run).
+    static readonly Dictionary<(WeaponKind Kind, bool Left), Viewmodel> parked = new();
+
+    public bool Matches(WeaponKind actualKind, bool leftHanded) => actual == actualKind && left == leftHanded;
+
+    /// <summary>A viewmodel for <paramref name="kind"/>: the parked one when available (reset for a new run), else a new build.</summary>
+    public static Viewmodel Acquire(WeaponKind kind, bool leftHanded)
+    {
+        VmTest.Init();
+        WeaponKind k = VmTest.Kind ?? kind;
+        bool l = VmTest.ForceLeft ?? leftHanded;
+        if (parked.Remove((k, l), out var v) && GodotObject.IsInstanceValid(v)) return v;
+        return Create(kind, leftHanded);
+    }
+
+    /// <summary>Detaches and keeps this viewmodel for the next Acquire of the same weapon.</summary>
+    public static void Park(Viewmodel v)
+    {
+        if (!GodotObject.IsInstanceValid(v)) return;
+        v.GetParent()?.RemoveChild(v);
+        v.ResetForRun();
+        if (parked.TryGetValue((v.actual, v.left), out var old) && old != v && GodotObject.IsInstanceValid(old)) old.Free();
+        parked[(v.actual, v.left)] = v;
+    }
+
+    /// <summary>Frees the parked viewmodels (detached nodes would otherwise leak on application exit).</summary>
+    public static void ClearParked()
+    {
+        foreach (var v in parked.Values) if (GodotObject.IsInstanceValid(v)) v.Free();
+        parked.Clear();
+    }
+
+    /// <summary>Clears everything left over from a previous run (recoil, bob, sway, reload, shells, flash, equip raise).</summary>
+    public void ResetForRun()
+    {
+        adsIn = 0f; reloadIn = -1f; speedIn = 0f; crouchIn = false;
+        time = equipT = bobPhase = bobAmp = crouchK = adsK = reloadW = 0f;
+        kPos = kPosV = kRot = kRotV = Vector3.Zero;
+        sway = swayV = Vector2.Zero;
+        lastYaw = lastPitch = 0f; haveLook = false;
+        boltT = -1f; boltPull = 0f; magHidden = false; reloadBolted = false;
+        nextShell = 0;
+        foreach (var sh in shells) { sh.Age = 99f; sh.Node.Visible = false; }
+        flash.Reset();
+        SetMagHidden(false);
+        Visible = true;
+        if (VmTest.Ads is null) UpdatePose(0f);
+    }
+
     // ---------------- public API ----------------
 
     /// <summary>A shot was fired (recoil kick + muzzle flash + shell).</summary>

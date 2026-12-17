@@ -19,9 +19,9 @@ public sealed class LongTapsMode : BotMode
     public override string Name => "Long-range Taps";
     public override string Description => "Tiny heads at 30-50 m with your rifle: make the first bullet count, then let the recoil reset before the next tap. Higher tiers add strafers and peekers.";
     public override string Category => "Valorant";
-    /// <summary>The simulated player clicks precisely on still heads ("static") but pursues moving ones ("bot");
-    /// Elite and Pro are mostly strafers and peekers.</summary>
-    public override string SimKind => Tier >= 3 ? "bot" : "static";
+    /// <summary>The simulated player pursues even the slow strafers / peekers (and checks cover before clicking);
+    /// the <see cref="Analysis.SimAim"/> longtaps click gap keeps every tap inside the recoil recovery.</summary>
+    public override string SimKind => "bot";
     public override AimFocus? Focus => Alive(bot) ? new AimFocus(IdOf(bot!), bot!.Head, BotCharacter.HeadRadius) : null;
 
     // Cover for peekers (also in the way at every tier, like a real long angle).

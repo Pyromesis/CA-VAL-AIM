@@ -23,6 +23,7 @@ public sealed class AppSettings
     public int MonitorOverride = -1;   // -1 = same monitor as Valorant
     public int VSyncOverride = -1;     // -1 Valorant, 0 off, 1 on
     public int FpsCapOverride = -1;    // -1 Valorant, 0 unlimited, else cap
+    public bool ShowFps;               // on-screen FPS + frame time (ms) during drills; VALORANT's own counter also works on its own
     public int Difficulty = 1;         // legacy (raylib build): 0 easy, 1 normal, 2 hard
     public int Tier = 1;               // skill tier 0..4 (rank-calibrated), see Difficulty.cs
     public int Quality = 1;            // graphics preset: 0 Low (≈300 FPS), 1 Medium (≈150), 2 High (≈85), 3 Ultra (≈60) on a GTX 1050-class GPU

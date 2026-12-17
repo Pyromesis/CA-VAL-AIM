@@ -268,6 +268,8 @@ public sealed class TrackingMode : TrainingMode
     public override string Description => "Hold Mouse 1 on a target that A-D strafes like a real player (realistic stops and reversals).";
     public override WeaponKind Weapon => WeaponKind.None;
     public override bool SupportsAdaptive => true;
+    /// <summary>Hold Mouse 1 on the target: the drill never pulls the trigger, it scores the time on target.</summary>
+    public override bool HoldFire => true;
 
     Target target = null!;
     float vx, targetVx, nextTurn, held, onTarget, crouchT;

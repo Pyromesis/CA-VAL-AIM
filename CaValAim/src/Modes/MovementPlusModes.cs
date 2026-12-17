@@ -30,6 +30,7 @@ public sealed class JumpPeekMode : OpAngleMode
     };
 
     int spots, jumpSpots, opShots, dodged, airDodged, plays, safeRounds, finishedRounds, heldFire;
+    float autoOpSeen; // demo/dev autopilot: stay just long enough for the Op to commit to the airborne shot
     bool roundSpotted, roundDied;
     float spotAt = -99f, lastExposure = -1f;
     bool lastExposureAir;
@@ -191,13 +192,16 @@ public sealed class JumpPeekMode : OpAngleMode
         {
             case 0: // wait in cover
                 if (PlayerX > -0.45f) keys.Add(k.KeyLeft);
-                else if (AutoT > 0.9f) { AutoPhase = 1; AutoT = 0; }
+                else if (AutoT > 0.9f) { AutoPhase = 1; AutoT = 0; autoOpSeen = 0; }
                 break;
             case 1: // strafe out, jump at the edge
                 keys.Add(k.KeyRight);
                 if (PlayerX > -0.4f && G.PlayerGrounded && AutoT < 0.6f) keys.Add(k.KeyJump);
-                if (!G.PlayerGrounded && AutoT > 0.12f) { AutoPhase = 2; AutoT = 0; } // reverse early in the air: a short look
-                else if (AutoT > 0.8f) { AutoPhase = 2; AutoT = 0; }
+                if (Op is { State: OpBotBrain.St.Engaging }) autoOpSeen += dt;
+                // Stay for the read, then reverse before his click: he commits to the airborne position and misses,
+                // which opens the bolt-cycle punish the drill teaches (reversing after 120 ms only made him hold fire).
+                if (!G.PlayerGrounded && (autoOpSeen >= 0.20f || AutoT > 0.75f)) { AutoPhase = 2; AutoT = 0; autoOpSeen = 0; }
+                else if (AutoT > 0.9f) { AutoPhase = 2; AutoT = 0; autoOpSeen = 0; }
                 break;
             case 2: // back out
                 keys.Add(k.KeyLeft);
@@ -373,7 +377,7 @@ public sealed class JigglePeekMode : OpAngleMode
 
     // dev --movescript auto: show a shoulder for a while, back; like a player, show more when he doesn't react and less
     // when he hits. When baited: wide swing, counter-strafe, let the simulated aim (--simaim) shoot.
-    float autoHold = 0.12f;
+    float autoHold = 0.22f; // long enough for the Op to commit; the back-out still lands before his click
 
     protected override void Auto(float dt, HashSet<InputBinding> keys)
     {

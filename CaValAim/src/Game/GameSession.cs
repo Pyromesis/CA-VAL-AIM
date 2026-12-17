@@ -78,6 +78,13 @@ public partial class GameSession : Node3D, IGame
     Viewmodel? viewmodel;
     Camera3D cam = null!;
     Node3D envRoot = null!;
+    // The built environment (range/map visuals + collision) is static during a run, so a Restart with the same map,
+    // tier extras and quality keeps it instead of rebuilding the whole scene. Rebuilding also made the next rendered
+    // frame upload every mesh/material again (~20 ms hitch, visible in free play's straight-in loop).
+    string? envMapKey;
+    int envQuality = -1;
+    List<Box>? envExtras;
+    List<Box>? envSolid;
     public float Countdown { get; private set; }
     float feetY; // player body feet height; jumping / falling state lives in Mover (MovementBody.cs)
     bool firePressedEdge, fireHeld, fireTap, adsHeld, wasReloading;
@@ -126,15 +133,17 @@ public partial class GameSession : Node3D, IGame
     public bool FreePlay { get; init; }
     /// <summary>Free play: the next Restart is the automatic one at the end of the drill (skips the countdown).</summary>
     bool freePlayLoop;
-    /// <summary>The preview's simulated player: the coach's "good" player with the steady settings of the promo clips (less
-    /// tremor and jitter). In the peek drills it also holds its angle instead of pre-aiming at bots hidden behind cover;
+    /// <summary>The preview's simulated player: the "pro" profile (exact flicks and corrections, no tremor, tight
+    /// tracking and a full spray pull-down), so every drill is demonstrated with clean technique and no misses.
+    /// In the peek drills it also holds its angle instead of pre-aiming at bots hidden behind cover;
     /// elsewhere (deathmatch, map and agent drills) it has to turn to find them.</summary>
-    string DemoProfile => "good:tremor=0.4,jitter=2" + ((DemoHoldDrills.Contains(Mode.Key) || Mode is PeekDuelMode) ? ",hold=1" : "")
-        + (Mode is FlickVariantMode { RegeneratingTargets: true } ? ",delay=0.035,kp=18,jitter=0.4" : "")
+    string DemoProfile => "pro" + (DemoHoldDrills.Contains(Mode.Key) ? ",hold=1" : "")
+        + (Mode is FlickVariantMode { RegeneratingTargets: true } ? ",delay=0.02,kp=18,jitter=0" : "")
         // spray drills: hold each spray past the tier's minimum, so it counts and shows the hit banner
         + (Mode is SprayControlMode spray && weaponDef is { Rps: > 0 } wd
             ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $",burst={(spray.Required + 2) / wd.Rps:0.00}") : "");
-    static readonly HashSet<string> DemoHoldDrills = new() { "peek", "peek_mix", "peekduel", "operator", "jumppeek", "jigglepeek" };
+    // Corner duels deliberately do NOT hold: their bot holds a known angle, so the demo pre-aims it before swinging.
+    static readonly HashSet<string> DemoHoldDrills = new() { "peek", "peek_mix", "operator", "jumppeek", "jigglepeek" };
 
     /// <summary>Counter-Strafe preview: strafe A / D, and when the bot shows, tap the opposite key (the counter-strafe the
     /// drill teaches) so the simulated player shoots standing still.</summary>
@@ -297,13 +306,18 @@ public partial class GameSession : Node3D, IGame
             Log.Info($"[dev] session tier {Tier}{(Adaptive != null ? $", adaptive from {Adaptive.Level:0.0}" : "")}{(EaseLastSeconds > 0 ? $", ease last {EaseLastSeconds:0} s" : "")}");
     }
 
+    static bool SameBoxes(List<Box> a, List<Box> b)
+    {
+        if (a.Count != b.Count) return false;
+        for (int i = 0; i < a.Count; i++)
+            if (a[i].Min != b[i].Min || a[i].Max != b[i].Max) return false;
+        return true;
+    }
+
     public void Restart()
     {
         SaveInterruptedSensitivityTrace();
-        envRoot?.QueueFree();
         World?.QueueFree();
-        viewmodel?.QueueFree();
-        cam?.QueueFree();
 
         if (ComparisonSeed is { } seed) Rng = new Random(seed);
         Mode = factory();
@@ -337,7 +351,6 @@ public partial class GameSession : Node3D, IGame
         lastFrameT = -99f;
         lastStopCount = 0;
         hasFocusPrev = false; lastFocusId = 0;
-        viewmodel = null;
         ResetTransientInput();
         wasReloading = false;
         BannerTime = 0;
@@ -349,12 +362,30 @@ public partial class GameSession : Node3D, IGame
 
         // The range's extra boxes are listed once: the Rewind records exactly what was built (some depend on the tier).
         var extras = Mode.Map == null ? Mode.ExtraSolids.ToList() : new List<Box>();
-        var built = Mode.Map != null
-            ? Environments.BuildMap(Mode.Map, Main.I.Settings.Quality)
-            : Environments.BuildRange(extras, Main.I.Settings.Quality);
-        envRoot = built.Root;
-        AddChild(envRoot);
-        solid = built.Solid;
+        string? mapKey = Mode.Map?.Key;
+        int quality = Main.I.Settings.Quality;
+        bool reuseEnv = envRoot != null && IsInstanceValid(envRoot) && door == null
+            && envMapKey == mapKey && envQuality == quality && envExtras != null && SameBoxes(envExtras, extras);
+        if (reuseEnv)
+        {
+            solid = envSolid!;
+            door = null;
+        }
+        else
+        {
+            if (envRoot != null && IsInstanceValid(envRoot)) envRoot.QueueFree();
+            var built = Mode.Map != null
+                ? Environments.BuildMap(Mode.Map, quality)
+                : Environments.BuildRange(extras, quality);
+            envRoot = built.Root;
+            AddChild(envRoot);
+            solid = built.Solid;
+            envMapKey = mapKey;
+            envQuality = quality;
+            envExtras = extras.ToList();
+            envSolid = built.Solid;
+            door = built.Door;
+        }
         // Fall state belongs to this world and run, never to the map/session that was just replaced.
         lastSafeFeet = null;
         safeCheckT = 0f;
@@ -362,7 +393,6 @@ public partial class GameSession : Node3D, IGame
         FallRescues = 0;
         // Lotus' stone door: its boxes sit at the end of the list and are rewritten every frame. Register them
         // over the whole sweep once (the broadphase grid is cached per list and never rebuilt), then shrink them.
-        door = built.Door;
         doorStart = -1;
         GeometryVersion = 0;
         navDoorStep = 0;
@@ -385,8 +415,11 @@ public partial class GameSession : Node3D, IGame
         Effects.Prewarm();
         if (Mode is BotMode) BotCharacter.Prewarm(World, Enemy, Main.I.Settings.Outlines, Mode.StartFeet + new Vector3(0, -3f, -4f));
 
-        cam = new Camera3D { Fov = PlayerView.HipHFov, KeepAspect = Camera3D.KeepAspectEnum.Width, Near = 0.03f, Far = 400f, Current = true };
-        AddChild(cam);
+        if (cam == null || !IsInstanceValid(cam))
+        {
+            cam = new Camera3D { Fov = PlayerView.HipHFov, KeepAspect = Camera3D.KeepAspectEnum.Width, Near = 0.03f, Far = 400f, Current = true };
+            AddChild(cam);
+        }
 
         var chosenWeapon = Mode.SelectedWeapon;
         Equip(Weapons.Get(chosenWeapon));
@@ -421,9 +454,13 @@ public partial class GameSession : Node3D, IGame
         if (Demo && Mode.Key == "counterstrafe") Mover.KeyOverride = DemoStrafeKey;
         if (Demo && Mode is PeekDuelMode duel)
         {
-            Mover.KeyOverride = key => duel.DemoCanSwing
-                ? View.Eye.X < 4.4f && key == Main.I.Valorant.KeyRight
-                : View.Eye.X > 0.52f && key == Main.I.Valorant.KeyLeft;
+            Mover.KeyOverride = key =>
+            {
+                if (!duel.DemoCanSwing) return View.Eye.X > 0.52f && key == Main.I.Valorant.KeyLeft;
+                // Out until the head is actually visible, then stop: the sim shoots from a planted stance, not mid-swing.
+                if (Mode.Focus is { } f && LineOfSight(View.Eye, f.Point)) return false;
+                return View.Eye.X < 4.4f && key == Main.I.Valorant.KeyRight;
+            };
         }
         if (Demo && Mode.Key is "siteclear" or "angleclear") { demoPath = null; demoPathTask = null; Mover.KeyOverride = DemoWalkKey; }
         Respawn(Mode.StartFeet, Mode.StartYaw);
@@ -432,6 +469,10 @@ public partial class GameSession : Node3D, IGame
         freePlayLoop = false;
         Countdown = straightIn ? 0f : 3f;
         State = straightIn ? St.Running : St.Countdown;
+        // Re-apply the frame pacing: pausing or showing the results screen caps the app at the menu rate, and a
+        // Restart from either of them (Play again / R, pause-menu Restart, warm-up toggle, free-play loop) used to
+        // inherit that 60 fps cap for the whole next run until the player paused and resumed.
+        if (!Demo && IsInsideTree()) Main.I.ApplyFps();
         LockMouse();
         UpdateCamera();
     }
@@ -722,11 +763,25 @@ public partial class GameSession : Node3D, IGame
         Now += dt;
         if (Main.I.Dev && SensSearch == null && CmdLine.Has("--live-sens-test") && CanSearchSensitivity) StartSensitivitySearch();
         if (Main.I.Dev && !Demo && DevPauseAt is { } pauseAt && Now >= pauseAt && !devPaused) { devPaused = true; Pause(); return; }
+        Mode.TickBanner(dt);
+        UpdateDoor(dt);
+
+        if (Mode.Movement && !Player.Dead) MovePlayer(dt); // dead = waiting to respawn (no moving or shooting)
+
+        // Weapon
+        if (Gun != null && !Mode.Is2D) UpdateAds(dt); // aim / scope, raise and zoom (AdsSession.cs)
+
+        // Dev profiling (--envtweak nobots): skip the drill's AI/tick entirely, not just its visuals.
+        if (!EnvDev.Has("nobots")) Mode.Update(dt);
+
+        // The simulated player runs AFTER the world update: it aims at where the targets are NOW and the bullet is
+        // resolved in the same frame, so a target that moved, expired or respawned is never shot at a stale position.
         if (Demo && Mode is FlashDodgeMode flashDrill && DemoFlashTurn(flashDrill)) { fireHeld = false; }
         else if (Sim is { } simAim)
         {
             // Simulated player: the drill preview, or dev runs (validation of the aim coach / sens finder without a human).
-            var (counts, held, pressed) = simAim.Next(dt, Now, View, Mode.Focus, CurrentSens);
+            bool demoMayFire = !Demo || (Mode.DemoMayFire && (!Mode.Movement || Mover.Speed <= Mover.AccurateMax));
+            var (counts, held, pressed) = simAim.Next(dt, Now, View, Mode.Focus, CurrentSens, demoMayFire, ZoomSensMultFor(weaponDef));
             View.Look(counts, CurrentSens, ZoomSensMultFor(weaponDef));
             frameDx += counts.X; frameDy += counts.Y;
             if (pressed && !fireHeld) firePressedEdge = true;
@@ -746,6 +801,9 @@ public partial class GameSession : Node3D, IGame
                 if (demoMagEmpty) { fireHeld = false; firePressedEdge = false; }
                 if (!fireHeld && !Gun.Reloading && Gun.Ammo < weaponDef!.Mag) Gun.Ammo = weaponDef.Mag;
             }
+            // Demonstrate the technique, not just the aim: never take the drill's bait shot, and stop before firing
+            // (a moving / airborne shot is both inaccurate and the habit these drills exist to remove).
+            if (Demo && !demoMayFire) { fireHeld = false; firePressedEdge = false; }
         }
         else if (Main.I.Dev && DevAutoFire && !Demo)
         {
@@ -753,16 +811,6 @@ public partial class GameSession : Node3D, IGame
             if (hold && !fireHeld) firePressedEdge = true;
             fireHeld = hold;
         }
-        Mode.TickBanner(dt);
-        UpdateDoor(dt);
-
-        if (Mode.Movement && !Player.Dead) MovePlayer(dt); // dead = waiting to respawn (no moving or shooting)
-
-        // Weapon
-        if (Gun != null && !Mode.Is2D) UpdateAds(dt); // aim / scope, raise and zoom (AdsSession.cs)
-
-        // Dev profiling (--envtweak nobots): skip the drill's AI/tick entirely, not just its visuals.
-        if (!EnvDev.Has("nobots")) Mode.Update(dt);
 
         if (Gun != null && !Mode.Is2D)
         {

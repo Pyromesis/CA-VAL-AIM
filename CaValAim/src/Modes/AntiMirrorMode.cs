@@ -37,6 +37,16 @@ public sealed class AntiMirrorMode : TrackingDrill
         targetVx = (Rng.Next(2) == 0 ? -1 : 1) * Difficulty.TrackSpeed(Tier) * 0.85f;
         vx = targetVx;
         nextTurn = 0.8f;
+        if (G.Demo)
+        {
+            // Preview: actually demonstrate the anti-mirror (target right → A, target left → D), not just the tracking.
+            var keys = Main.I.Valorant;
+            Mover.KeyOverride = k =>
+            {
+                float lateral = vx * Mathf.Cos(Mathf.DegToRad(G.View.ViewYaw));
+                return MathF.Abs(lateral) >= 0.35f && k == (lateral > 0 ? keys.KeyLeft : keys.KeyRight);
+            };
+        }
     }
 
     public override void Update(float dt)

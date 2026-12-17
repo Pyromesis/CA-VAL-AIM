@@ -59,6 +59,10 @@ public partial class Hud : Control
     readonly Cache cClock = new(), cScore = new(), cRight = new(), cRightLabel = new(), cFps = new(), cHp = new(), cShield = new(),
         cAmmo = new(), cReserve = new(), cSpeed = new(), cStop = new(), cTier = new(), cCount = new();
 
+    // Smoothed real frame time for the optional FPS + ms readout (Settings → Video).
+    float frameMsAvg = 16.7f;
+    bool frameMsInit;
+
     static float RealNow => Time.GetTicksMsec() / 1000f;
 
     static string L(string en, string es) => Loc.Spanish ? es : en;
@@ -100,6 +104,11 @@ public partial class Hud : Control
 
     public override void _Process(double delta)
     {
+        if (delta > 0 && delta < 1.0)
+        {
+            if (!frameMsInit) { frameMsAvg = (float)(delta * 1000.0); frameMsInit = true; }
+            else frameMsAvg += (float)((delta * 1000.0 - frameMsAvg) * (1.0 - Math.Exp(-delta / 0.35)));
+        }
         QueueRedraw();
         if (s.Mode == null) return;
         var size = GetViewportRect().Size;
@@ -245,11 +254,19 @@ public partial class Hud : Control
             DrawModeInfo(size, k, m);
         }
         else DrawCountdownBackdrop(size);
-        if (Main.I.Valorant.ShowFps)
+        bool perfMs = Main.I.Settings.ShowFps;
+        if (perfMs || Main.I.Valorant.ShowFps)
         {
             int fps = (int)Engine.GetFramesPerSecond();
             int fs = UiTheme.Fs(16, k);
-            TR(UiTheme.Hud, cFps.Get(fps, v => $"{v} FPS"), size.X - 24 * k, 30 * k, fs, new Color(UiTheme.Text, 0.85f));
+            if (perfMs)
+            {
+                int tenths = Math.Max(0, (int)MathF.Round(frameMsAvg * 10f));
+                long key = ((long)fps << 20) | (uint)tenths;
+                TR(UiTheme.Hud, cFps.Get(key, _ => $"{fps} FPS · {(tenths / 10f).ToString("0.0", Inv)} ms"),
+                    size.X - 24 * k, 30 * k, fs, new Color(UiTheme.Text, 0.85f));
+            }
+            else TR(UiTheme.Hud, cFps.Get(fps, v => $"{v} FPS"), size.X - 24 * k, 30 * k, fs, new Color(UiTheme.Text, 0.85f));
         }
         if (!m.Is2D && m.Map is { } mapSpot)
         {

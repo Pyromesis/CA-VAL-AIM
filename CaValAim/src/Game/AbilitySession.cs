@@ -23,12 +23,7 @@ public partial class GameSession
             return;
         }
         if (Gun != null && weaponDef != null) Gun.EquipLeft = drawSeconds >= 0f ? drawSeconds : weaponDef.Equip;
-        // A fresh viewmodel plays its raise animation (it starts lowered).
-        if (viewmodel != null && weaponDef != null && cam != null && IsInstanceValid(cam))
-        {
-            viewmodel.QueueFree();
-            viewmodel = Viewmodel.Create(weaponDef.Kind, Main.I.Settings.LeftHandedWeapon);
-            cam.AddChild(viewmodel);
-        }
+        // Re-drawing the gun plays its raise animation (the reset viewmodel starts lowered).
+        if (weaponDef != null && cam != null && IsInstanceValid(cam)) AttachViewmodel(weaponDef);
     }
 }

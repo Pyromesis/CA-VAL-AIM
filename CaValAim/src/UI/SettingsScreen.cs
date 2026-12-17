@@ -514,6 +514,10 @@ public partial class SettingsScreen : ScreenBase
                 St.FpsCapOverride = fi < 0 ? -1 : FpsCaps[fi];
                 App.ApplyFps();
             }));
+        v.AddChild(Segmented(L("Show FPS + ms", "Mostrar FPS + ms"), new[] { "OFF", "ON" },
+            () => St.ShowFps ? 1 : 0, i => St.ShowFps = i == 1,
+            note: () => L("Frame rate and frame time in the top-right corner during drills. VALORANT's own FPS counter setting keeps working too.",
+                "Fotogramas por segundo y milisegundos por fotograma arriba a la derecha durante los ejercicios. El contador de FPS de VALORANT también sigue funcionando.")));
 
         v.AddChild(Spacer(0, 6 * k));
         v.AddChild(new SectionLabel { Text = "GRAPHICS", K = k });

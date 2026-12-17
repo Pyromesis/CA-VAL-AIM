@@ -344,6 +344,9 @@ public abstract class OpAngleMode : MovementMode
     protected float PingUntil = -1f;
     /// <summary>The Op's last shot missed you and he's still cycling the bolt: the punish window.</summary>
     protected bool PunishWindow => Op is { State: OpBotBrain.St.Cycling } o && !o.LastShot.Hit && Bot is { Dead: false };
+    /// <summary>The preview demonstrates the drill's technique: a jump / shoulder peek gathers info or baits the shot,
+    /// it never takes the inaccurate / punished shot itself. Fire only during the bolt-cycle punish.</summary>
+    public override bool DemoMayFire => PunishWindow;
 
     public override AimFocus? Focus => Bot != null && !Bot.Dead && GodotObject.IsInstanceValid(Bot) && Between < 0
         ? new AimFocus(IdOf(Bot), Bot.Head, BotCharacter.HeadRadius) : null;
@@ -360,10 +363,16 @@ public abstract class OpAngleMode : MovementMode
         Bot = null; Op = null;
         G.Respawn(StartFeet, StartYaw);
         var startEye = StartFeet + new Vector3(0, PlayerView.EyeHeight, 0);
-        var peekEye = new Vector3(CornerX + 1.2f, PlayerView.EyeHeight, StartFeet.Z);
+        // The peek is a strafe to the right at the start yaw, so the player's eye ends up SOUTH of the start line
+        // (about +0.2 m per 1 m of peek). A spot that only looks clear from the start line can be hidden by the
+        // corner from the real peek: the Op sees you, you never see him and the round is dead. Test the whole band
+        // the player can reach and only pick a spot the peek really reveals.
+        var peekEyes = new List<Vector3>();
+        for (float dz = -0.5f; dz <= 0.51f; dz += 0.25f)
+            peekEyes.Add(new Vector3(CornerX + 1.2f, PlayerView.EyeHeight, StartFeet.Z + dz));
         var order = Enumerable.Range(0, Spots.Length).OrderBy(_ => Rng.Next()).ToList();
-        int pick = -1;
-        Vector3 feet = Vector3.Zero;
+        int pick = -1, bestClear = -1, bestIndex = -1;
+        Vector3 feet = Vector3.Zero, bestFeet = Vector3.Zero;
         foreach (int i in order)
         {
             if (i == lastSpot && Spots.Length > 1) continue;
@@ -371,10 +380,15 @@ public abstract class OpAngleMode : MovementMode
             var head = f + new Vector3(0, PlayerView.EyeHeight, 0);
             bool hidden = Enumerable.Range(0, 4).All(p => !G.LineOfSight(head, PlayerHitbox.PartAt((PlayerHitbox.Part)p, startEye, StartYaw)))
                           && !G.LineOfSight(startEye, head);
-            if (!hidden || !G.LineOfSight(peekEye, head)) continue;
+            if (!hidden) continue;
+            int clear = peekEyes.Count(e => G.LineOfSight(e, head));
+            if (clear > bestClear) { bestClear = clear; bestIndex = i; bestFeet = f; }
+            if (clear < peekEyes.Count) continue;   // the corner can still hide him from part of the peek
             pick = i; feet = f;
             break;
         }
+        // No spot is clear from the whole band: take the one that is clear from the most of it (never a blind round).
+        if (pick < 0 && bestIndex >= 0) { pick = bestIndex; feet = bestFeet; }
         if (pick < 0) { pick = order[0]; feet = Spots[pick].Feet; }
         lastSpot = pick;
         SpotName = Spots[pick].Name;

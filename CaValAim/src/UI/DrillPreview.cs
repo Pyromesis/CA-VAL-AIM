@@ -450,10 +450,17 @@ public partial class PreviewCheck : Node
         var t = s.Telemetry;
         bool ran = t.Frames.Count > 0;
         if (!ran) fails++;
-        if (t.Shots.Count == 0) idle++;
+        bool holdFire = s.Mode.HoldFire;
+        // A hold-fire drill never pulls the trigger: it is cleared by keeping it on the target, so no shot is not
+        // an idle demo.
+        if (t.Shots.Count == 0 && !holdFire) idle++;
         float first = t.Shots.Count > 0 ? t.Shots[0].T : -1;
-        GD.Print($"[preview-check] {(ran ? "ok  " : "FAIL")} {keys[idx]}: {t.Frames.Count} frames, {t.Shots.Count} shots" +
-                 (first >= 0 ? $", first at {first:0.0} s" : " (no shots yet)") + $", {s.Mode.Kills} kills" +
+        string shots = t.Shots.Count > 0 ? $", {t.Shots.Count} shots, first at {first:0.0} s"
+            : holdFire ? ", hold-fire drill (no trigger pull)" : " (no shots yet)";
+        string acc = holdFire ? $", on target {s.Mode.Accuracy * 100:0.0}%"
+            : $", acc {s.Mode.Accuracy * 100:0.0}% ({s.Mode.Hits}/{s.Mode.Shots})";
+        GD.Print($"[preview-check] {(ran ? "ok  " : "FAIL")} {keys[idx]}: {t.Frames.Count} frames{shots}" +
+                 $", {s.Mode.Kills} kills" + acc + (s.Mode.Deaths > 0 ? $", {s.Mode.Deaths} deaths" : "") +
                  $", weapon {s.Mode.SelectedWeapon}, ammo {(s.Mode.EffectiveInfiniteAmmo ? "infinite" : "real")}" + Details(t));
         Next();
     }
@@ -464,8 +471,26 @@ public partial class PreviewCheck : Node
         var parts = new List<string>();
         var sprays = t.Events.Where(e => e.Kind == "spray_end").Select(e => (int)e.A).ToList();
         if (sprays.Count > 0) parts.Add($"sprays of {string.Join("/", sprays)} bullets (needs {(s!.Mode as SprayControlMode)?.Required})");
+        var residuals = t.Events.Where(e => e.Kind == "spray_residual").ToList();
+        if (residuals.Count > 0) parts.Add($"spray residual pitch {residuals.Average(e => e.A):0.00}°, yaw {residuals.Average(e => e.B):0.00}°");
         var flashes = t.Events.Where(e => e.Kind == "flash").ToList();
         if (flashes.Count > 0) parts.Add($"flashes: {flashes.Count(e => e.A == 0)} dodged, {flashes.Count(e => e.A == 1)} partial, {flashes.Count(e => e.A == 2)} flashed");
+        if (CmdLine.Has("--preview-verbose"))
+            foreach (var sh in t.Shots.Where(x => !x.Hit).Take(6))
+                parts.Add($"miss @{sh.T:0.00}s err {sh.Err:0.00}? (r {sh.FocusRadius:0.00}) speed {sh.Speed:0.0} acc {sh.Accurate} focus {sh.FocusId} yaw {sh.ErrYaw:0.00} pitch {sh.ErrPitch:0.00}");
+        int expired = t.Events.Count(e => e.Kind == "target_expired");
+        if (expired > 0) parts.Add($"{expired} expired");
+        if (CmdLine.Has("--preview-verbose") && expired > 0)
+            parts.Add("expired @" + string.Join(",", t.Events.Where(e => e.Kind == "target_expired").Take(10).Select(e => $"{e.T:0.0}")));
+        var hitMs = t.Events.Where(e => e.Kind == "target_hit").Select(e => e.B).ToList();
+        if (CmdLine.Has("--preview-verbose") && hitMs.Count > 0)
+            parts.Add($"hit {hitMs.Min():0}..{hitMs.Max():0} ms (avg {hitMs.Average():0})");
+        int won = t.Events.Count(e => e.Kind == "round_won"), lost = t.Events.Count(e => e.Kind == "round_lost");
+        if (won > 0 || lost > 0) parts.Add($"rounds {won} won / {lost} lost");
+        int spots = t.Events.Count(e => e.Kind == "spot");
+        if (spots > 0) parts.Add($"{spots} spots");
+        int fastTaps = t.Events.Count(e => e.Kind == "tap_too_fast");
+        if (fastTaps > 0) parts.Add($"{fastTaps} taps before the recoil reset");
         if (s!.Weapon is { Sniper: true } && t.Shots.Count > 0)
         {
             // the frame before the shot: the Operator unscopes the moment it fires
