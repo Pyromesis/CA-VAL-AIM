@@ -96,6 +96,7 @@ public static class WorldLighting
         if (EnvDev.Has("hardshadow")) RenderingServer.DirectionalSoftShadowFilterSetQuality(RenderingServer.ShadowQuality.Hard);
         if (EnvDev.Has("noreflect")) env.ReflectedLightSource = Godot.Environment.ReflectionSource.Disabled;
         if (EnvDev.Has("ambcolor")) { env.AmbientLightSource = Godot.Environment.AmbientSource.Color; env.AmbientLightColor = new Color(0.55f, 0.62f, 0.72f); }
+        if (EnvDev.Has("blackroom")) { env.FogEnabled = false; env.VolumetricFogEnabled = false; } // screenshot tweak: no fog wash over black surfaces
         if (EnvDev.Has("noaerial")) env.FogAerialPerspective = 0f;
         if (EnvDev.Has("nosky"))
         {

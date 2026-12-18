@@ -9,7 +9,7 @@ namespace CaValAim.World;
 /// <c>--skyyaw deg</c> sky rotation, <c>--envscale s</c> 3D render scale (1.2 at 1600×900 = 1080p cost),
 /// <c>--envtweak a,b</c> toggles for profiling / inspection: noshadow, hardshadow, noglow, nofog, noaerial, noadj, noaa,
 /// msaa2, smaa, noaniso, mipbias, nosky, noreflect, ambcolor, aces, filmic, flat (untextured), fulllite, nodecor,
-/// nobots, nossao, nosdfgi, sdfgilow, novfog, nossr, flashtest (needs --envcam).
+/// nobots, nossao, nosdfgi, sdfgilow, novfog, nossr, blackroom (all built surfaces near-black), flashtest (needs --envcam).
 /// </summary>
 public static class EnvDev
 {

@@ -412,5 +412,17 @@ public static class Environments
     {
         WorldLighting.Build(root, th, quality, bounds, EnvDev.SkyYaw);
         if (EnvDev.Perf || EnvDev.Cam != null) root.AddChild(new EnvPerfProbe { Quality = quality, Log = EnvDev.Perf, Cam = EnvDev.Cam });
+        // Screenshot tweak (--envtweak blackroom): every built surface near-black under the (day) sky, for README captures.
+        if (EnvDev.Has("blackroom"))
+        {
+            var black = new StandardMaterial3D { AlbedoColor = new Color(0.012f, 0.012f, 0.016f), Roughness = 0.96f };
+            var stack = new Stack<Node>(new[] { root });
+            while (stack.Count > 0)
+            {
+                var n = stack.Pop();
+                if (n is MeshInstance3D mi) mi.MaterialOverride = black;
+                foreach (var c in n.GetChildren()) stack.Push(c);
+            }
+        }
     }
 }
