@@ -137,14 +137,14 @@ $why = if ($r.Code -ne 0) { "exit code $($r.Code)" } elseif ($fail.Count -gt 0) 
 Report "local AI offline fixtures ($pass cases)" ($why -eq "") $why $r
 
 # New 2D games use their own deterministic test driver (never enabled outside --dev).
-$gameKinds = @("flash", "audio", "peripheral", "inhibition", "parity", "memory", "rules", "aimpop", "aimsearch", "aimmoving")
+$gameKinds = @("flash", "audio", "peripheral", "inhibition", "parity", "memory", "rules", "aimpop", "aimsearch", "aimmoving", "chimp", "schulte")
 $gameKeys = foreach ($kind in $gameKinds) { foreach ($level in 0..4) { "reactgame:$kind-$level" } }
 $r = Invoke-Godot "reaction-games-check" (@("--headless", "--fixed-fps", "60", "--path", $Project, "--") + $sandbox +
     @("--preview-check", "--preview-check-only", ($gameKeys -join ","), "--preview-check-secs", "20", "--reaction-games-autoplay"))
 $completed = @($r.Text -split "`r?`n" | Where-Object { $_ -match '^\[reaction-games\] .*: 16 completed, 0 errors,' })
-$why = if ($r.Code -ne 0) { "exit code $($r.Code)" } elseif ($completed.Count -ne 50) { "$($completed.Count)/50 complete clean rounds" } `
+$why = if ($r.Code -ne 0) { "exit code $($r.Code)" } elseif ($completed.Count -ne 60) { "$($completed.Count)/60 complete clean rounds" } `
     elseif ($r.Text -notmatch 'RESULT: PASS') { "no passing sweep result" } else { "" }
-Report "50 reaction games (16 trials each)" ($why -eq "") $why $r
+Report "60 reaction games (16 trials each)" ($why -eq "") $why $r
 
 # Real routine transitions, including every repetition, final callback and saved completion marker.
 $r = Invoke-Godot "routine-playback-check" (@("--headless", "--fixed-fps", "120", "--path", $Project, "--") + $sandbox +

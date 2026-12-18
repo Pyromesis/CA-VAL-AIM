@@ -2,6 +2,21 @@
 
 ## [Sin publicar]
 
+## [2.21.6] - 2026-12-18
+
+### Añadido
+
+- **Dos nuevos juegos de reacción: el test del chimpancé y la tabla de números** (cinco niveles y 16 intentos cada uno). En el test del chimpancé las casillas numeradas se ocultan tras el tiempo de memorización y las pulsas en orden ascendente de memoria; en la tabla de números buscas los números en orden ascendente en una cuadrícula mezclada contra reloj. La biblioteca de reacción crece a 60 juegos (35 sin apuntar, 25 con apuntar).
+
+### Cambiado
+
+- **Las previews de los ejercicios ahora juegan a un ritmo humano-pro legible**: la reacción, el desplazamiento del flick y la confirmación antes de disparar siguen los tiempos de un profesional, ajustados por ejercicio y nivel, en lugar de cambios casi instantáneos. Las previews con plazos solo se aceleran lo necesario para las cabezas que caducan.
+
+### Corregido
+
+- **Las previews ya no dejan caducar cabezas en los ejercicios multitarget con caducidad** (micro Pasu, vox target switch/click, VT MPspeedTS): la demo trabaja una cola estricta por plazo más próximo, gestiona una cabeza que se cruza delante de la fijada, nunca gasta una bala en la cabeza equivocada y solo acorta su intervalo entre disparos bajo presión de plazo.
+- **Las previews de asomada, duelos de esquina, salto-asomada y jiggle-peek ya no pierden el duelo ni dejan escapar al bot**: la demo preapunta el ángulo mantenido, frena antes de exponerse y los bots de la demostración leen el señuelo al mismo ritmo que muestra la preview.
+
 ## [2.21.5] - 2026-12-17
 
 ### Añadido

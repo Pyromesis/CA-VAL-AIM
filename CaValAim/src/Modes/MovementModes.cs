@@ -180,7 +180,10 @@ public sealed class PeekDuelMode : MovementMode
         bot = G.SpawnBot(pos);
         var toCorner = (new Vector3(1.0f, PlayerView.EyeHeight, -3.0f) - bot.Head).Normalized();
         bot.FacingYaw = Mathf.RadToDeg(Mathf.Atan2(toCorner.X, -toCorner.Z));
-        brain = new BotBrain(bot, Difficulty.Get(Tier).Bot, Rng) { HeldDir = toCorner, ShoulderSight = Difficulty.ShoulderSight(Tier) };
+        brain = new BotBrain(bot, Difficulty.Get(Tier).Bot, Rng)
+        {
+            HeldDir = toCorner, ShoulderSight = Difficulty.ShoulderSight(Tier), HeadOnlySight = G.Demo,
+        };
         return true;
     }
 

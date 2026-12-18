@@ -2,6 +2,7 @@ using System.Globalization;
 using Godot;
 using CaValAim.Core;
 using CaValAim.Game;
+using CaValAim.Modes;
 
 namespace CaValAim.Analysis;
 
@@ -18,7 +19,7 @@ namespace CaValAim.Analysis;
 /// <item>moving targets: delayed proportional-derivative pursuit v = kv·v_target(t−d) + kp·e(t−d) with tremor / jitter;</item>
 /// <item>sprays: learned pull-down feed-forward (gain "pull", start "pulldelay") plus the same delayed feedback.</item>
 /// </list>
-/// Profiles: pro (the drill previews: fast, exact, no tremor), good, overshoot, undershoot, nomicro, premature, slow,
+/// Profiles: pro (the drill previews: pro-level human pace, exact, no tremor), good, overshoot, undershoot, nomicro, premature, slow,
 /// jitter, lowxhair, hesitate, curved, spraylate, runngun (movement can't be simulated: same as good).
 /// Any parameter can be overridden: "good:pref=40,rt=0.3".
 /// <para>pref = the cm/360 the sim is "used to": away from it the gain error follows the muscle-memory mismatch
@@ -60,9 +61,13 @@ public sealed class SimAim
     }
 
     /// <param name="modeKey">The drill actually being played (warm-up routines change it per step); null = the --mode argument.</param>
-    public SimAim(string profile, string? modeKey = null, string? simKind = null)
+    readonly int tier;
+    readonly bool botDuel;
+
+    public SimAim(string profile, string? modeKey = null, string? simKind = null, int tier = 1)
     {
         Profile = profile;
+        this.tier = Math.Clamp(tier, 0, 4);
         p = new Prm();
         // "pro", "pro:hold=1" and "pro,hold=1" all name the same profile: the separator between the profile and its
         // overrides can be ":" (as documented) or "," (as the drill previews build it). Before, "pro,hold=1" fell
@@ -73,16 +78,17 @@ public sealed class SimAim
         switch (profileName)
         {
             case "pro":
-                // The drill previews: a flawless demonstration, not a human sample. Fast reaction, exact primary and
-                // corrections, no tremor/jitter, tight pursuit and a full recoil pull-down. Still moves with the same
-                // minimum-jerk submovements, so it reads as aim technique rather than a snap-to-target cheat.
-                p.Rt = 0.08f; p.RtSd = 0f; p.RtPred = 0.04f;
+                // The drill previews: a flawless demonstration of pro-level technique, not a superhuman sample.
+                // A real pro still reacts, travels with a human Fitts movement time and settles briefly before
+                // clicking: fast enough to look sharp, slow enough to read the exercise. No error, tremor or
+                // jitter, so every bullet lands where it was aimed.
+                p.Rt = 0.21f; p.RtSd = 0.012f; p.RtPred = 0.14f;
                 p.Gain = 1f; p.GainSd = 0f; p.Dir = 0f;
-                p.MtA = 0.026f; p.MtB = 0.023f;
-                p.Lat = 0.025f; p.LatSd = 0f;
+                p.MtA = 0.092f; p.MtB = 0.060f;
+                p.Lat = 0.08f; p.LatSd = 0f;
                 p.CGain = 1f; p.CGainSd = 0f;
-                p.Confirm = 0f; p.ConfirmSd = 0f; p.ConfirmMin = p.LandMin = 0f; p.Tol = 0.7f; p.Pro = true;
-                p.Tremor = 0f; p.Delay = 0f; p.Kp = 30f; p.Kv = 1.0f; p.Jitter = 0f;
+                p.Confirm = 0.045f; p.ConfirmSd = 0f; p.ConfirmMin = p.LandMin = 0.02f; p.Tol = 0.7f; p.Pro = true;
+                p.Tremor = 0f; p.Delay = 0f; p.Kp = 60f; p.Kv = 1.0f; p.Jitter = 0f;
                 p.Pull = 1f; p.PullDelay = 0f; p.Noise = 0f;
                 break;
             case "overshoot": p.Gain = 1.25f; p.GainSd = 0.07f; break;
@@ -158,6 +164,54 @@ public sealed class SimAim
             case "track": trackMode = true; staticTargets = botMode = false; break;
             case "spray": sprayMode = true; staticTargets = true; botMode = trackMode = false; break;
         }
+        botDuel = botMode && !mode.StartsWith("flickx:", StringComparison.Ordinal)
+            && !mode.StartsWith("microx:", StringComparison.Ordinal);
+        if (p.Pro)
+        {
+            // The pace above is tuned for tier 1 (Regular). Drills whose targets expire or pop-ups whose window
+            // shrinks at higher tiers have to be played faster there: scale the timing with the drill's own tier
+            // multiplier so the demo stays just as clean and reads at the same relative speed.
+            float[] tierMul = { 1.40f, 1.18f, 1.00f, 0.84f, 0.70f };
+            float tm = tierMul[Math.Clamp(tier, 0, 4)] / tierMul[1];
+            if (transferMode)
+            {
+                // One continuous spray: a bullet leaves every ~0.1 s, so the drag between agents must stay inside one
+                // bullet interval and the tracking has no visual lag.
+                p.Delay = 0f; p.Kp = 30f;
+                p.Confirm = p.ConfirmMin = p.LandMin = 0f;
+            }
+            else if (mode.StartsWith("reflex:", StringComparison.Ordinal))
+            {
+                // Pop-up drills have short windows (0.3-1.0 s): an elite reaction and a compact flick, still readable.
+                p.Rt = 0.14f; p.RtSd = 0.008f; p.RtPred = 0.12f;
+                p.MtA = 0.045f; p.MtB = 0.032f;
+                p.Confirm = 0.012f; p.ConfirmMin = p.LandMin = 0.01f; p.Lat = 0.05f;
+                ScaleTiming(tm);
+            }
+            else if (mode == "popup")
+            {
+                p.ConfirmMin = p.LandMin = 0.012f;
+                ScaleTiming(AimPlusTiers.PopupWindow(Math.Clamp(tier, 0, 4)) / AimPlusTiers.PopupWindow(1));
+            }
+            else if (mode is "flickx:timed" or "flickx:blitz" or "microx:timed" or "microx:quick")
+                ScaleTiming(tm);
+            else if (botDuel)
+            {
+                // Enemy bots react faster at higher ranks. The preview duels them at the same relative level instead
+                // of keeping the Regular reaction and losing before its first shot; moving-head variants are not duels.
+                ScaleTiming(tm * (tier >= 2 ? 0.8f : 1f));
+                if (tier >= 3) p.Confirm = p.ConfirmMin = p.LandMin = 0f;
+            }
+        }
+    }
+
+    /// <summary>Shorten (or lengthen) the pro timing parameters for a drill/tier whose windows are tighter (or wider).</summary>
+    void ScaleTiming(float s)
+    {
+        p.Rt = Math.Max(0.06f, p.Rt * s); p.RtSd *= s; p.RtPred = Math.Max(0.06f, p.RtPred * s);
+        p.MtA = Math.Max(0.02f, p.MtA * s); p.MtB = Math.Max(0.015f, p.MtB * s);
+        p.Confirm = Math.Max(0.008f, p.Confirm * s); p.ConfirmMin = Math.Max(0.006f, p.ConfirmMin * s); p.LandMin = Math.Max(0.006f, p.LandMin * s);
+        p.Lat = Math.Max(0.03f, p.Lat * s);
     }
 
     // ---------------- state ----------------
@@ -175,6 +229,7 @@ public sealed class SimAim
     int lockId;
     Vector3 lockPoint;
     float trialStart, reactUntil = -1, evalAt = -1, clickAt = -1, missCheckAt = -1, lastClickAt = -9, lastShotAt = -9;
+    float lockPace = 1f; // pro: deadline pressure scale for this lock (1 = normal human-pro pace)
     Move? cur;
     float tremX, tremY, jitX, jitY;
     float cntX, cntY;
@@ -216,6 +271,8 @@ public sealed class SimAim
 
     /// <summary>Long-range taps are only accurate once the recoil has recovered: never machine-gun the tiny heads.</summary>
     float ClickGap => mode == "longtaps" ? Math.Max(0.42f, (weapon?.RecoveryTime ?? 0.375f) + 0.05f) : 0.11f;
+    // Deadline pressure: a preview clearing two almost-expired heads cannot always wait the normal tap interval.
+    float ShotGap => lockPace < 1f ? Math.Min(ClickGap, 0.06f) : ClickGap;
 
     // sens-preference modulation (computed per frame; the sens finder changes the trial sens)
     float rho = 1, noiseMul = 1, slowMul = 1;
@@ -279,8 +336,10 @@ public sealed class SimAim
         float ex = 0, ey = 0, rDeg = 0.5f, tYaw = 0, tPitch = 0;
         if (locked && focus is { } fc)
         {
-            var pt = staticTargets ? lockPoint : (fc.Id == lockId ? fc.Point : lockPoint);
-            if (!staticTargets && fc.Id == lockId) lockPoint = fc.Point;
+            // Keep the locked head's aim point current. Static drills normally report the same point every frame;
+            // an expiring-head preview may instead report the visible sliver of that same head.
+            var pt = fc.Id == lockId ? fc.Point : lockPoint;
+            if (fc.Id == lockId) lockPoint = fc.Point;
             (tYaw, tPitch) = Angles(view.Eye, pt);
             ex = Mathf.Wrap(tYaw - cy, -180f, 180f);
             ey = tPitch - cp;
@@ -297,7 +356,10 @@ public sealed class SimAim
                     visible = true;
                     visibleAt = now;
                     cur = null; primaryDone = false; pursuit = false; evalAt = -1; clickAt = -1;
-                    reactUntil = now + Math.Max(0.12f, Gauss(p.Rt, p.RtSd));
+                    reactUntil = now + (p.Pro && mode == "peek" ? Math.Max(0.08f, p.RtPred * 0.7f)
+                        : p.Pro && botDuel && tier >= 3 ? 0.02f
+                        : p.Pro && botDuel && tier >= 2 ? Math.Max(0.06f, p.RtPred)
+                        : Math.Max(0.12f, Gauss(p.Rt, p.RtSd)));
                 }
                 else if (!vis && visible)
                 {
@@ -347,6 +409,12 @@ public sealed class SimAim
                         ux -= p.Pull * yawRate;
                     }
                     dx += ux * dt; dy += uy * dt;
+                    // A pro tracking controller settles on the head without crossing it (no visible overshoot).
+                    if (p.Pro && trackMode && !transferMode && !sprayMode)
+                    {
+                        if (dx * ex > 0 && MathF.Abs(dx) > MathF.Abs(ex)) dx = ex;
+                        if (dy * ey > 0 && MathF.Abs(dy) > MathF.Abs(ey)) dy = ey;
+                    }
                     float jit = p.Jitter * noiseMul * (sprayMode ? 0.35f : 1f); // calmer hands while pulling a spray
                     if (jit > 0)
                     {
@@ -355,9 +423,12 @@ public sealed class SimAim
                     }
                     // Clicking modes: shoot when the head is under the crosshair (in Peek Practice, once the peeker plants).
                     bool settled = mode != "peek" || MathF.Sqrt(vx * vx + vy * vy) < 4f || now - visibleAt > 1.2f;
-                    if (Clicking && clickAt < 0 && now - lastClickAt > Math.Max(0.22f, ClickGap) && settled
+                    if (Clicking && clickAt < 0 && now - lastClickAt > Math.Max(lockPace < 1f ? 0.05f : 0.22f, ShotGap) && settled
                         && MathF.Sqrt(ex * ex + ey * ey) <= p.Tol * rDeg)
-                    clickAt = now + Math.Max(p.ConfirmMin, Gauss(p.Confirm, p.ConfirmSd));
+                    {
+                        clickAt = now + (lockPace < 1f ? Math.Max(0.006f, Math.Max(p.Confirm, p.ConfirmMin) * lockPace)
+                            : Math.Max(p.ConfirmMin, Gauss(p.Confirm, p.ConfirmSd)));
+                    }
                     // Way off (e.g. a sharp reversal on a fast bot): a fresh corrective submovement.
                     if (cur == null && MathF.Sqrt(pex * pex + pey * pey) > Math.Max(3f, 6 * rDeg) && !trackMode)
                         PlanCorrection(now, ex, ey, rDeg, view, dt);
@@ -366,7 +437,9 @@ public sealed class SimAim
                 {
                     evalAt = -1;
                     float err = MathF.Sqrt(ex * ex + ey * ey) + MathF.Abs(Gauss(0, 0.12f * rDeg * p.Noise));
-                    if (err <= p.Tol * rDeg || (!p.Pro && now - trialStart > 3.5f)) clickAt = now + Math.Max(p.LandMin, Gauss(p.Confirm, p.ConfirmSd));
+                    if (err <= p.Tol * rDeg || (!p.Pro && now - trialStart > 3.5f))
+                        clickAt = now + (lockPace < 1f ? Math.Max(0.006f, Math.Max(p.LandMin, Gauss(p.Confirm, p.ConfirmSd)) * lockPace)
+                            : Math.Max(p.LandMin, Gauss(p.Confirm, p.ConfirmSd)));
                     else PlanCorrection(now, ex, ey, rDeg, view, dt);
                 }
             }
@@ -435,18 +508,22 @@ public sealed class SimAim
         // so the first allowed shot is always aimed afresh instead of a stale click landing in a wall.
         if (!mayFire) { clickAt = -1; missCheckAt = -1; }
         bool held = false;
-        if (mayFire && clickAt >= 0 && now >= clickAt && now - lastClickAt >= ClickGap && locked)
+        if (mayFire && clickAt >= 0 && now >= clickAt && now - lastClickAt >= ShotGap && locked)
         {
-            // The shot leaves with THIS frame's mouse movement already applied and one frame of target motion ahead:
-            // validate the click against that, not against where the crosshair was when the click was queued.
+            // The shot leaves with THIS frame's mouse movement already applied. The drill moved its targets before
+            // the sim ran this frame and the bullet is traced against that same position, so the pro validates
+            // against the target's current angle (a look-ahead lead would fire ahead of a moving head and miss).
             float postYaw = cy + ox * k, postPitch = cp - oy * k;
-            var (_, _, tvx, tvy) = Perceived(now);
-            float eY = Mathf.Wrap((tYaw + tvx * dt) - postYaw, -180f, 180f);
-            float eP = (tPitch + tvy * dt) - postPitch;
+            float leadX = 0f, leadY = 0f;
+            if (!p.Pro) (_, _, leadX, leadY) = Perceived(now);
+            float eY = Mathf.Wrap((tYaw + leadX * dt) - postYaw, -180f, 180f);
+            float eP = (tPitch + leadY * dt) - postPitch;
             // The head we aimed at must still be there: if it expired while the flick was in flight it already
             // respawned somewhere else and the shot would fly into empty space.
             bool stillThere = Session(view)?.Mode.TargetAlive(lockId) ?? true;
-            if (stillThere && MathF.Sqrt(eY * eY + eP * eP) <= p.Tol * rDeg)
+            bool hitsFocus = stillThere && (Session(view)?.Mode.FocusShotHits(lockId, view.Eye,
+                PlayerView.Dir(postYaw, postPitch)) ?? true);
+            if (stillThere && hitsFocus && MathF.Sqrt(eY * eY + eP * eP) <= p.Tol * rDeg)
             {
                 press = true; held = true; clickAt = -1; lastClickAt = now; lastShotAt = now;
                 missCheckAt = staticTargets ? now + 0.06f : -1;
@@ -454,6 +531,9 @@ public sealed class SimAim
             else
             {
                 clickAt = -1; // the aim drifted: look again instead of wasting the shot
+                // The head was alive but another hitbox clipped this exact ray. Settle the small residual error
+                // instead of repeating the same click at the same offset until the head expires.
+                if (stillThere && !hitsFocus && cur == null) PlanCorrection(now, ex, ey, rDeg, view, dt);
             }
         }
         if (missCheckAt >= 0 && now >= missCheckAt)
@@ -491,8 +571,13 @@ public sealed class SimAim
     void Land(float now, float ex, float ey, float r)
     {
         float err = MathF.Sqrt(ex * ex + ey * ey) + MathF.Abs(Gauss(0, 0.12f * r * p.Noise));
-        if (Clicking && err <= p.Tol * r) clickAt = now + Math.Max(p.LandMin, Gauss(p.Confirm, p.ConfirmSd));
-        else evalAt = now + Math.Max(0.03f, Gauss(p.Lat, p.LatSd) * slowMul);
+        if (Clicking && err <= p.Tol * r)
+            clickAt = now + (lockPace < 1f ? Math.Max(0.006f, Math.Max(p.LandMin, Gauss(p.Confirm, p.ConfirmSd)) * lockPace)
+                : Math.Max(p.LandMin, Gauss(p.Confirm, p.ConfirmSd)));
+        else
+        {
+            evalAt = now + Math.Max(lockPace < 1f ? 0.02f : 0.03f, Gauss(p.Lat, p.LatSd) * slowMul * lockPace);
+        }
     }
     bool Clicking => !trackMode && !sprayMode && !transferMode;
 
@@ -517,11 +602,35 @@ public sealed class SimAim
         return (a - b) / 0.03f;
     }
 
+    /// <summary>Pro previews: pace needed to clear an expiring head within its deadline budget (1 = normal
+    /// human-pro pace, smaller = the drill is about to lose a head and the pro commits faster).</summary>
+    float PaceFor(AimFocus f, float now, PlayerView view)
+    {
+        if (!p.Pro || f.Budget <= 0f) return 1f;
+        var (ty, tp) = Angles(view.Eye, f.Point);
+        float ex = Mathf.Wrap(ty - view.ViewYaw, -180f, 180f), ey = tp - view.ViewPitch;
+        float A = MathF.Sqrt(ex * ex + ey * ey);
+        float rDeg = Mathf.RadToDeg(MathF.Atan2(f.Radius, Math.Max(0.1f, view.Eye.DistanceTo(f.Point))));
+        float id = MathF.Log2(1 + A / (2 * Math.Max(0.2f, rDeg)));
+        float react = trackMode || transferMode ? 0f
+            : lastShotAt >= 0 && now - lastShotAt < 0.8f ? Math.Max(0.1f, p.RtPred) : p.Rt;
+        float mt = transferMode ? Math.Max(0.04f, (0.026f + 0.023f * id) * 0.42f)
+            : trackMode ? Math.Max(0.05f, (p.MtA + p.MtB * id) * 0.62f)
+            : Math.Max(0.08f, p.MtA + p.MtB * id);
+        float confirm = Clicking ? Math.Max(p.LandMin, p.Confirm) : 0f;
+        float est = react + mt + confirm;
+        // Frame quantisation applies to every stage, and a drifting head still needs a short pursuit settle before
+        // the click. Reaction + movement + pursuit + confirm can add ~100 ms on top of the Fitts estimate; reserve
+        // that time explicitly instead of clamping to the normal pace and losing the head by one or two frames.
+        return est <= 1e-4f ? 1f : Math.Clamp((f.Budget * 0.88f - 0.10f) / est, 0.10f, 1f);
+    }
+
     void Lock(AimFocus f, float now, PlayerView view)
     {
         locked = true;
         lockId = f.Id;
         lockPoint = f.Point;
+        lockPace = PaceFor(f, now, view);
         cur = null; evalAt = -1; clickAt = -1; missCheckAt = -1;
         primaryDone = false; pursuit = false; prefired = false;
         trialStart = now;
@@ -531,20 +640,23 @@ public sealed class SimAim
         visibleAt = now;
         var (ty, tp) = Angles(view.Eye, f.Point);
         bool predictable = gridMode || (mode == "spider" && MathF.Abs(ty) < 1f && MathF.Abs(tp) < 1f) || transferMode;
-        reactUntil = now + Math.Max(0.1f, predictable ? Gauss(p.RtPred, p.RtSd * 0.7f) * slowMul : Gauss(p.Rt, p.RtSd));
-        if (p.Pro && transferMode) reactUntil = now; // a spray transfer cannot afford a second reaction between agents
-        // A pro keeps the flow in a continuous drill (kill one head, switch to the next): no reaction between the
-        // heads of the same drill, only before the first one. The same holds for the next target of a drill whose
-        // heads come one after the other (micro / click sequences) - a fresh reaction there would make the demo
-        // miss heads that are already on screen and let them expire.
-        // A target that appears after a pause (the next round of a peek drill, a reflex pop-up) is a new
-        // engagement: the pro reads it again.
-        if (p.Pro && (trackMode || now - lastShotAt < 0.45f)) reactUntil = now;
+        float baseReact = predictable ? Gauss(p.RtPred, p.RtSd * 0.7f) * slowMul : Gauss(p.Rt, p.RtSd);
+        reactUntil = now + (lockPace < 1f ? Math.Max(0.035f, baseReact * lockPace) : Math.Max(0.1f, baseReact));
+        if (p.Pro && (trackMode || transferMode)) reactUntil = now; // continuous pursuit / spray drag: no second reaction
+        // A pro anticipates the next head inside a continuous drill (kill one, switch to the next): a short visual
+        // re-acquisition (RtPred), not a full reaction. A fresh engagement after a real pause (a new round, a reflex
+        // pop-up) reads the target again from scratch.
+        else if (p.Pro && lastShotAt >= 0 && now - lastShotAt < 0.8f)
+            reactUntil = now + Math.Max(lockPace < 1f ? 0.03f : 0.1f, p.RtPred * slowMul * lockPace);
+        // A corner duel is pre-aimed before the swing: at high ranks the preview confirms the head as it appears,
+        // rather than waiting out the reaction of an unanticipated target after it is already exposed.
+        if (p.Pro && botDuel && tier >= 2) reactUntil = now + (tier >= 3 ? 0.02f : Math.Max(0.06f, p.RtPred));
     }
 
     void Unlock()
     {
         locked = false; visible = false;
+        lockPace = 1f;
         cur = null; evalAt = -1; clickAt = -1; missCheckAt = -1;
         primaryDone = false; pursuit = false;
         firing = false;
@@ -591,7 +703,7 @@ public sealed class SimAim
     float ClickLead(float seconds, float dt, float now)
     {
         float n = MathF.Ceiling(MathF.Max(0f, seconds) / dt - 1e-3f);
-        if (Clicking) n = MathF.Max(n, MathF.Ceiling(MathF.Max(0f, lastClickAt + ClickGap - now) / dt - 1e-3f));
+        if (Clicking) n = MathF.Max(n, MathF.Ceiling(MathF.Max(0f, lastClickAt + ShotGap - now) / dt - 1e-3f));
         return MathF.Max(1f, n) * dt;
     }
 
@@ -611,7 +723,7 @@ public sealed class SimAim
         {
             // Already on it: no flick, just confirm.
             primaryDone = true; pursuit = !staticTargets;
-            if (!pursuit) evalAt = now + Math.Max(0.03f, Gauss(p.Lat, p.LatSd));
+            if (!pursuit) evalAt = now + Math.Max(lockPace < 1f ? 0.02f : 0.03f, Gauss(p.Lat, p.LatSd) * lockPace);
             return;
         }
         float ux = A > 0 ? gx / A : 1, uy = A > 0 ? gy / A : 0;
@@ -639,6 +751,7 @@ public sealed class SimAim
     {
         float noise = 0.12f * r * p.Noise;
         float mt = Math.Max(0.07f, (0.07f + 0.03f * MathF.Log2(1 + MathF.Sqrt(ex * ex + ey * ey) / (2 * Math.Max(0.15f, r)))) * slowMul * Gauss(1, 0.1f * p.Noise));
+        if (lockPace < 1f) mt = Math.Max(0.025f, mt * lockPace);
         var drift = RecoilDrift(ClickLead(mt, dt, now), view);
         float px = ex + drift.X + Gauss(0, noise), py = ey + drift.Y + Gauss(0, noise);
         float E = MathF.Sqrt(px * px + py * py);
@@ -660,10 +773,13 @@ public sealed class SimAim
         float id = MathF.Log2(1 + A / (2 * Math.Max(0.2f, r)));
         // Low sens: wide flicks become arm-limited (slower, more so the wider they are).
         float arm = slowMul > 1 ? 1 + (slowMul - 1) * Math.Min(1.5f, A / 20f) : 1;
-        if (p.Pro && transferMode) return Math.Max(0.04f, (p.MtA + p.MtB * id) * 0.42f); // drag inside one bullet interval
+        float mt;
+        if (p.Pro && transferMode) mt = Math.Max(0.04f, (0.026f + 0.023f * id) * 0.42f); // drag inside one bullet interval
         // In a hold-fire drill the move from one head to the next is a short adjustment, not a full flick: the pro
         // arrives early and keeps the crosshair on the head (the drill scores the time on target while firing).
-        if (p.Pro && trackMode) return Math.Max(0.05f, (p.MtA + p.MtB * id) * 0.62f);
-        return Math.Max(0.08f, (p.MtA + p.MtB * id) * arm * Gauss(1, 0.08f * p.Noise));
+        else if (p.Pro && trackMode) mt = Math.Max(0.05f, (p.MtA + p.MtB * id) * 0.62f);
+        else mt = Math.Max(0.08f, (p.MtA + p.MtB * id) * arm * Gauss(1, 0.08f * p.Noise));
+        if (lockPace < 1f) mt = Math.Max(0.028f, mt * lockPace);
+        return mt;
     }
 }

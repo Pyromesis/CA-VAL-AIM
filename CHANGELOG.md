@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+## [2.21.6] - 2026-12-18
+
+### Added
+
+- **Two new reaction games: Chimp test and Number table** (five levels and 16 trials each). In the Chimp test the numbered tiles hide after the memorisation beat and you click them in ascending order from memory; in Number table you search the numbers in ascending order on a shuffled grid against the clock. The reaction library grows to 60 games (35 without aiming, 25 with aiming).
+
+### Changed
+
+- **Drill previews now play at readable human-pro pace**: reaction, flick travel and the settle before clicking follow a pro's timing, scaled per drill and tier, instead of near-instant snaps. Deadline-driven previews only speed up as much as the expiring heads require.
+
+### Fixed
+
+- **Previews no longer let heads expire in the multi-target expiry drills** (Pasu micro, vox target switch/click, VT MPspeedTS): the demo works a strict earliest-deadline queue, deals with a head that drifts in front of the committed one, never spends a bullet on the wrong head, and only tightens its tap interval under deadline pressure.
+- **Peek, corner-duel, jump-peek and jiggle-peek previews no longer lose the duel or let the bot escape**: the demo pre-aims the held angle, brakes before exposing itself, and the demonstration bots read the bait at the pace the preview shows.
+
 ## [2.21.5] - 2026-12-17
 
 ### Added

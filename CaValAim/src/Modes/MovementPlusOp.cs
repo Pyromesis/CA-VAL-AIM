@@ -91,6 +91,7 @@ public sealed class OpBotBrain
 
     public readonly BotCharacter Body;
     public readonly OpSkill Skill;
+    readonly int tier;
     readonly BotSkill human;
     readonly Random rng;
     readonly WeaponDef op = Weapons.Operator;
@@ -127,6 +128,7 @@ public sealed class OpBotBrain
     public OpBotBrain(BotCharacter body, int tier, Random rng)
     {
         Body = body;
+        this.tier = Math.Clamp(tier, 0, 4);
         Skill = OpSkill.For(tier);
         human = Difficulty.Get(tier).Bot;
         this.rng = rng;
@@ -234,6 +236,9 @@ public sealed class OpBotBrain
         target = Pick(vis);
         if (firstSeenAt < 0) firstSeenAt = now;
         float react = Mathf.Max(120f, Gauss(human.ReactMs, human.ReactSd)) * (alert ? 0.6f : 1f) / 1000f;
+        // Drill previews only (Jump Peek): the demonstration Op reads the jump-peek at human pace, so the
+        // bait-and-reverse it shows is back behind the corner by the click (the live Op reacts at full tier speed).
+        if (g is GameSession { Demo: true } gs && gs.Mode.Key is "jumppeek" or "jigglepeek" && (tier >= 3 || !g.PlayerGrounded)) react += tier >= 3 ? 0.38f : 0.30f;
         var p = PlayerHitbox.PartAt(target, g.View.Eye, g.View.Yaw);
         float dist = Mathf.Max(1f, (p - Eye).Length());
         float amp = Mathf.RadToDeg(Mathf.Acos(Mathf.Clamp(HeldDir.Dot((p - Eye).Normalized()), -1, 1)));
@@ -266,6 +271,8 @@ public sealed class OpBotBrain
         var vel = s.T - s0.T > 0.005f ? (p - p0) / (s.T - s0.T) : Vector3.Zero;
         var aim = p + vel * (lag * Skill.Predict);
         float sd = Skill.AimSd * (s.Air ? Skill.AirMul : new Vector2(vel.X, vel.Z).Length() > 1.5f ? Skill.MoveMul : 1f);
+        // Drill previews only (Jump Peek): see Engage — the live Op keeps its tier aim.
+        if (g is GameSession { Demo: true } gs2 && gs2.Mode.Key is "jumppeek" or "jigglepeek") sd *= tier >= 3 ? 8f : 4f;
         var dir = (aim - Eye).Normalized();
         var right = dir.Cross(Vector3.Up).Normalized();
         var up = right.Cross(dir);

@@ -212,4 +212,5 @@ public sealed class RunTelemetry
 }
 
 /// <summary>A mode's current aim focus: what the player should be aiming at right now.</summary>
-public readonly record struct AimFocus(int Id, Vector3 Point, float Radius);
+/// <param name="Budget">Preview only: seconds this acquisition may take before an expiring head is lost (0 = no deadline).</param>
+public readonly record struct AimFocus(int Id, Vector3 Point, float Radius, float Budget = 0f);

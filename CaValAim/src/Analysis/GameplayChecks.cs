@@ -748,9 +748,9 @@ static class GameplayChecks
         Check(normalView.ViewYaw == 0 && normalView.ViewPitch == 0,
             "reaction projection does not alter raw mouse sensitivity or direction");
         var reactionGames = Modes.ReactionGameMode.Factories().Select(f => (Modes.ReactionGameMode)f()).ToArray();
-        Check(reactionGames.Length == 50 && reactionGames.Select(g => g.Key).Distinct().Count() == 50 &&
+        Check(reactionGames.Length == 60 && reactionGames.Select(g => g.Key).Distinct().Count() == 60 &&
             reactionGames.Count(g => !g.NeedsAim) == 35 && reactionGames.All(g => Modes.ModeRegistry.Find(g.Key)?.Invoke().Key == g.Key),
-            "50 reaction games resolve, 35 without aiming and 15 with aiming");
+            "60 reaction games resolve, 35 without aiming and 25 with aiming");
         Check(Modes.ReactionGameMode.ShouldGo(Modes.ReactionGameKind.Memory, 3, 3, false, 0) &&
             !Modes.ReactionGameMode.ShouldGo(Modes.ReactionGameKind.Memory, 2, 3, false, 0) &&
             Modes.ReactionGameMode.ShouldGo(Modes.ReactionGameKind.Rules, 2, 1, false, 0) &&

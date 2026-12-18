@@ -112,6 +112,9 @@ public abstract class TrainingMode
     /// <summary>Is the target with this id still on the range? Drills whose heads expire give every spawn a new id,
     /// so the answer is false as soon as the head is gone (the drill preview uses it to never shoot at a stale head).</summary>
     public virtual bool TargetAlive(int id) => true;
+    /// <summary>Would this exact ray hit the focused target before anything else? Multi-target expiring drills use it
+    /// in the preview so a near-edge occlusion never spends the shot on the wrong head.</summary>
+    public virtual bool FocusShotHits(int id, Vector3 origin, Vector3 direction) => true;
     /// <summary>Feet of the enemies still to be found (map drills): the guide draws the walk to the nearest one while none
     /// is in sight (Settings → Guide line, <see cref="GameSession"/>.GuideSession.cs).</summary>
     public virtual IEnumerable<Vector3> GuideTargets => Array.Empty<Vector3>();

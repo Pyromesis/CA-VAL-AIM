@@ -196,11 +196,11 @@ public sealed class JumpPeekMode : OpAngleMode
                 break;
             case 1: // strafe out, jump at the edge
                 keys.Add(k.KeyRight);
-                if (PlayerX > -0.4f && G.PlayerGrounded && AutoT < 0.6f) keys.Add(k.KeyJump);
+                if (PlayerX > -0.2f && G.PlayerGrounded && AutoT < 0.6f) keys.Add(k.KeyJump);
                 if (Op is { State: OpBotBrain.St.Engaging }) autoOpSeen += dt;
                 // Stay for the read, then reverse before his click: he commits to the airborne position and misses,
                 // which opens the bolt-cycle punish the drill teaches (reversing after 120 ms only made him hold fire).
-                if (!G.PlayerGrounded && (autoOpSeen >= 0.20f || AutoT > 0.75f)) { AutoPhase = 2; AutoT = 0; autoOpSeen = 0; }
+                if (!G.PlayerGrounded && (autoOpSeen >= 0.12f || AutoT > 0.75f)) { AutoPhase = 2; AutoT = 0; autoOpSeen = 0; }
                 else if (AutoT > 0.9f) { AutoPhase = 2; AutoT = 0; autoOpSeen = 0; }
                 break;
             case 2: // back out

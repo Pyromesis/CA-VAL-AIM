@@ -22,7 +22,7 @@
 
 <img src="docs/screenshots/15-gridshot-v2.11.png" alt="Gridshot in v2.11.0, with the redesigned first-person viewmodel and HUD" width="100%">
 
-| **403 drills** | **13 maps** | **29 agents** | **8 skills** |
+| **413 drills** | **13 maps** | **29 agents** | **8 skills** |
 |:---:|:---:|:---:|:---:|
 | Aim, reaction minigames, movement, utility and recoil | Real extracted geometry and minimaps | Signature, role, Lock-In and Voltaic routines | Ranked by a coach that explains the fix |
 
@@ -108,7 +108,7 @@ If several VALORANT accounts have played on the PC, pick one in Settings. Every 
 
 ## Drills
 
-**403 library exercises across 11 sections**, plus the separate agent screen. This release adds 180 aim-training progressions and 50 reaction exercises (10 mechanics × 5 levels). Progressions change distance, target size, motion, timing or required contact—not just the name.
+**413 library exercises across 11 sections**, plus the separate agent screen. This release adds 180 aim-training progressions and 60 reaction exercises (12 mechanics × 5 levels). Progressions change distance, target size, motion, timing or required contact—not just the name.
 
 | Section | Exercises | Section | Exercises |
 |---|---:|---|---:|
@@ -116,13 +116,13 @@ If several VALORANT accounts have played on the PC, pick one in Settings. Every 
 | Dynamic clicking | 20 | Reactive tracking | 20 |
 | Fine corrections | 42 | Curved control | 20 |
 | Sensitivity | 25 | Switch and confirm | 20 |
-| Reaction and acquisition | 64 | Reaction minigames | 35 |
+| Reaction and acquisition | 74 | Reaction minigames | 35 |
 | Combat, movement and utility | 23 | | |
 
 ### Reaction games with and without aim
 
 - **35 without aiming:** visual flashes, audio pulses, peripheral cues, shape-based inhibition, even-number decisions, memory matching and alternating rules.
-- **15 with aiming:** pop-up targets, visual search among distractors and moving-target interception.
+- **25 with aiming:** pop-up targets, visual search among distractors, moving-target interception, the Chimp test (numbers hide; click them in memorised order) and an ascending number table.
 - Every game has **five levels and 16 trials**, with random waits, early-click penalties, errors and omissions. Aim games report movement onset separately from time to hit. Pausing restarts a pending trial so pause time does not inflate the measurement.
 - The coach reviews every trial, saves its timeline and can prescribe an easier level of the same game. These games have their own measurements; memory, choice, audio and aim times are not ranked against simple visual reaction norms. Practising a task does not guarantee transfer to match performance.
 

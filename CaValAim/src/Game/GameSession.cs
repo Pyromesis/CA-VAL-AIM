@@ -744,7 +744,7 @@ public partial class GameSession : Node3D, IGame
     static readonly string? SimProfile = ArgAfter("--simaim");
     /// <summary>Dev-only "--duration N" shortens timed runs for automated tests.</summary>
     float RunDuration => DurationOverride ?? (Main.I.Dev && float.TryParse(ArgAfter("--duration"), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var d) ? d : Mode.Duration);
-    CaValAim.Analysis.SimAim? Sim => Demo ? sim ??= new CaValAim.Analysis.SimAim(DemoProfile, Mode.Key, Mode.SimKind)
+    CaValAim.Analysis.SimAim? Sim => Demo ? sim ??= new CaValAim.Analysis.SimAim(DemoProfile, Mode.Key, Mode.SimKind, Tier)
         : Main.I.Dev && SimProfile != null ? sim ??= new CaValAim.Analysis.SimAim(SimProfile, Mode.Key, Mode.SimKind) : null;
     CaValAim.Analysis.SimAim? sim;
 

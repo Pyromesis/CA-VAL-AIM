@@ -282,6 +282,84 @@ static class VariantMath
     /// <summary>Lowest pitch that keeps a target of radius <paramref name="r"/> above the floor at distance <paramref name="d"/>.</summary>
     public static float Floor(float eyeY, float d, float r) =>
         Mathf.RadToDeg(Mathf.Asin(Mathf.Clamp((r + 0.2f - eyeY) / Mathf.Max(0.5f, d), -1f, 1f)));
+
+    /// <summary>
+    /// Demo queue for expiring heads: pick the next head a bullet can actually clear. A head whose centre line is
+    /// blocked by another head can only be hit after its blocker, so a visible head that blocks an earlier deadline
+    /// is prioritised; the budget is the per-acquisition time that keeps every remaining deadline feasible when the
+    /// chosen head goes first and the rest follow earliest-deadline order (seconds).
+    /// </summary>
+    public static int PickExpiring(Vector3 eye, ReadOnlySpan<Vector3> pos, ReadOnlySpan<float> radius,
+        ReadOnlySpan<float> rem, out float budget)
+    {
+        int n = pos.Length;
+        Span<int> blocker = stackalloc int[n];
+        for (int i = 0; i < n; i++) blocker[i] = Blocker(eye, pos, radius, i);
+        // Deadline pressure of a visible head: its own deadline or that of any head it (transitively) blocks.
+        Span<float> eff = stackalloc float[n];
+        for (int i = 0; i < n; i++) eff[i] = rem[i];
+        for (int pass = 0; pass < n; pass++)
+            for (int j = 0; j < n; j++)
+                if (blocker[j] >= 0 && eff[j] < eff[blocker[j]]) eff[blocker[j]] = eff[j];
+        int chosen = -1; float bestPri = float.MaxValue, bestOwn = float.MaxValue;
+        bool anyFront = false;
+        for (int i = 0; i < n; i++)
+        {
+            if (blocker[i] >= 0) continue;
+            anyFront = true;
+            if (eff[i] < bestPri || (eff[i] == bestPri && rem[i] < bestOwn))
+            { bestPri = eff[i]; bestOwn = rem[i]; chosen = i; }
+        }
+        if (!anyFront)
+            for (int i = 0; i < n; i++) if (rem[i] < bestOwn) { bestOwn = rem[i]; chosen = i; }
+        budget = chosen < 0 ? 0f : BudgetFor(rem, chosen);
+        return chosen;
+    }
+
+    /// <summary>Per-acquisition time (seconds) that keeps every deadline feasible when head <paramref name="chosen"/>
+    /// goes first and the rest follow earliest-deadline order.</summary>
+    public static float BudgetFor(ReadOnlySpan<float> rem, int chosen)
+    {
+        int n = rem.Length;
+        int k = 1;
+        for (int i = 0; i < n; i++) if (i != chosen && rem[i] < rem[chosen]) k++;
+        Span<float> d = stackalloc float[n];
+        for (int i = 0; i < n; i++) d[i] = rem[i];
+        for (int i = 1; i < n; i++)
+        {
+            float x = d[i]; int j = i - 1;
+            while (j >= 0 && d[j] > x) { d[j + 1] = d[j]; j--; }
+            d[j + 1] = x;
+        }
+        float budget = d[k - 1];
+        for (int r = 1; r < k; r++) budget = MathF.Min(budget, d[r - 1] / (r + 1));
+        for (int r = k + 1; r <= n; r++) budget = MathF.Min(budget, d[r - 1] / r);
+        return budget;
+    }
+
+    /// <summary>The head hit first when firing at head <paramref name="i"/>'s centre, or -1 if that is head i.</summary>
+    public static int Blocker(Vector3 eye, ReadOnlySpan<Vector3> pos, ReadOnlySpan<float> radius, int i)
+    {
+        Vector3 d = pos[i] - eye;
+        float dist = d.Length();
+        if (dist < 1e-4f) return -1;
+        Vector3 u = d / dist;
+        float first = dist - radius[i];
+        int who = -1;
+        for (int j = 0; j < pos.Length; j++)
+        {
+            if (j == i) continue;
+            Vector3 oj = pos[j] - eye;
+            float proj = oj.Dot(u);
+            if (proj <= 0f) continue;
+            float r = radius[j];
+            float perp2 = oj.LengthSquared() - proj * proj;
+            if (perp2 >= r * r) continue;
+            float entry = proj - MathF.Sqrt(r * r - perp2);
+            if (entry < first) { first = entry; who = j; }
+        }
+        return who;
+    }
 }
 
 /// <summary>Flicking drill from an <see cref="AimVariant"/>: 1–5 static (or drifting) targets, hit to respawn.</summary>
@@ -307,6 +385,11 @@ public sealed class FlickVariantMode : TrainingMode
         return false;
     }
     public bool RegeneratingTargets => v.RegenSeconds > 0;
+    public override bool FocusShotHits(int id, Vector3 origin, Vector3 direction)
+    {
+        int best = TargetAlong(origin, direction, G.BulletWallDist, out _);
+        return best >= 0 && ids[best] == id;
+    }
     public override bool WeaponSlots => !v.SideStep && Weapon != WeaponKind.None;
     public override bool SingleClick => v.TapOnly && v.ContactSeconds <= 0;
     public override WeaponKind Weapon => v.SideStep ? WeaponKind.Classic
@@ -325,24 +408,43 @@ public sealed class FlickVariantMode : TrainingMode
     ContactHealth[] health = Array.Empty<ContactHealth>();
     int nextId = 1, expired;
     bool atCentre;
+    int demoPickSlot = -1, demoPickId;
 
     public override AimFocus? Focus
     {
         get
         {
-            // A drill whose heads expire asks for a queue, not a chase: the head that is closest to dying comes
-            // first, so no head is left behind while the crosshair hops between the nearest ones. The drill preview
-            // shows that (it is the technique the task asks for); a live player is scored on what is under the
-            // crosshair, so its focus stays the nearest head.
-            if (G.Demo && v.Life > 0)
+            // A drill whose heads expire asks for a queue, not a chase: the head closest to dying among the
+            // heads a bullet can actually reach comes first, so no head is left behind (or wasted behind another
+            // head's hitbox) while the crosshair hops between the nearest ones. The drill preview shows that (it
+            // is the technique the task asks for); a live player is scored on what is under the crosshair, so its
+            // focus stays the nearest head.
+            if (G.Demo && v.Life > 0 && t.Length > 0)
             {
-                int oldest = -1; float age = float.MinValue;
+                Span<Vector3> pos = stackalloc Vector3[t.Length];
+                Span<float> rad = stackalloc float[t.Length];
+                Span<float> rem = stackalloc float[t.Length];
                 for (int i = 0; i < t.Length; i++)
                 {
-                    float a = Now - t[i].SpawnTime;
-                    if (a > age) { age = a; oldest = i; }
+                    pos[i] = t[i].GlobalPosition; rad[i] = t[i].Radius;
+                    rem[i] = MathF.Max(0f, v.Life - (Now - t[i].SpawnTime));
                 }
-                if (oldest >= 0) return new AimFocus(ids[oldest], t[oldest].GlobalPosition, t[oldest].Radius);
+                // Deadline order never changes while heads live, so once committed to a visible head keep it
+                // until it dies: only a head drifting in front of it can force a switch (to its blocker).
+                int pick;
+                if (demoPickSlot >= 0 && demoPickId == ids[demoPickSlot]
+                    && VariantMath.Blocker(G.View.Eye, pos, rad, demoPickSlot) < 0)
+                    pick = demoPickSlot;
+                else
+                {
+                    pick = VariantMath.PickExpiring(G.View.Eye, pos, rad, rem, out _);
+                    if (pick >= 0) { demoPickSlot = pick; demoPickId = ids[pick]; }
+                }
+                if (pick >= 0)
+                {
+                    float budget = MathF.Max(0.02f, VariantMath.BudgetFor(rem, pick) - v.ContactSeconds);
+                    return new AimFocus(ids[pick], pos[pick], rad[pick], budget);
+                }
             }
             int best = -1; float bestA = float.MaxValue;
             for (int i = 0; i < t.Length; i++)
@@ -361,6 +463,7 @@ public sealed class FlickVariantMode : TrainingMode
         t = new Target[n]; ids = new int[n]; drift = new float[n];
         home = new Vector3[n];
         health = Enumerable.Range(0, n).Select(_ => new ContactHealth()).ToArray();
+        demoPickSlot = -1; demoPickId = 0;
         for (int i = 0; i < n; i++) { t[i] = G.SpawnTarget(v.Radius); Spawn(i, first: true); }
     }
 
@@ -456,6 +559,17 @@ public sealed class FlickVariantMode : TrainingMode
                 p.X += drift[i] * dt;
                 float lim = Mathf.Max(2f, Mathf.Abs(p.Z) * Mathf.Tan(Mathf.DegToRad(Mathf.Min(70f, v.Yaw))));
                 if (Mathf.Abs(p.X) > lim) { p.X = Mathf.Sign(p.X) * lim; drift[i] = -drift[i]; }
+                if (G.Demo && v.Life > 0f && OverlapsHead(i, p))
+                {
+                    // Two expiring heads must not eclipse each other in the demonstration: once fully covered, the
+                    // urgent head cannot be hit at all. Turn the mover before the hitboxes overlap (live drills keep
+                    // their authored motion unchanged).
+                    drift[i] = -drift[i];
+                    p = t[i].Position;
+                    p.X += drift[i] * dt;
+                    if (Mathf.Abs(p.X) > lim) { p.X = Mathf.Sign(p.X) * lim; drift[i] = -drift[i]; }
+                    if (OverlapsHead(i, p)) p = t[i].Position;
+                }
                 t[i].Position = p;
             }
             if (v.Life > 0 && Now - t[i].SpawnTime > v.Life)
@@ -466,6 +580,25 @@ public sealed class FlickVariantMode : TrainingMode
             }
         }
         if (v.ContactSeconds > 0) TrackContact(dt);
+    }
+
+    /// <summary>Would this head's projected hitbox overlap another live head from the player's viewpoint?</summary>
+    bool OverlapsHead(int slot, Vector3 candidate)
+    {
+        Vector3 a = candidate - G.View.Eye;
+        float da = a.Length();
+        if (da < 1e-4f) return true;
+        float ra = MathF.Asin(Math.Clamp(t[slot].Radius / da, 0f, 0.999f));
+        for (int j = 0; j < t.Length; j++)
+        {
+            if (j == slot) continue;
+            Vector3 b = t[j].GlobalPosition - G.View.Eye;
+            float db = b.Length();
+            if (db < 1e-4f) continue;
+            float rb = MathF.Asin(Math.Clamp(t[j].Radius / db, 0f, 0.999f));
+            if (a.AngleTo(b) < ra + rb + Mathf.DegToRad(0.03f)) return true;
+        }
+        return false;
     }
 
     int TargetAlong(Vector3 o, Vector3 d, float limit, out float bestD)
@@ -560,13 +693,25 @@ public sealed class MicroVariantMode : TrainingMode
         for (int i = 0; i < ids.Length; i++) if (ids[i] == id) return true;
         return false;
     }
+    public override bool FocusShotHits(int id, Vector3 origin, Vector3 direction)
+    {
+        int best = -1; float bestD = float.PositiveInfinity;
+        for (int i = 0; i < t.Length; i++)
+        {
+            float h = t[i].Ray(origin, direction);
+            if (h < bestD && h < G.BulletWallDist) { bestD = h; best = i; }
+        }
+        return best >= 0 && ids[best] == id;
+    }
 
     Target[] t = Array.Empty<Target>();
     int[] ids = Array.Empty<int>();
     float[] drift = Array.Empty<float>();
+    float[] vertical = Array.Empty<float>();
     Vector3[] home = Array.Empty<Vector3>();
     float yaw, pitch = 2f, lastMs = -1;
     int nextId = 1, expired;
+    int demoPickSlot = -1, demoPickId;
     const float PatchYaw = 14f, PatchLo = -2f, PatchHi = 9f;
 
     public override AimFocus? Focus
@@ -574,16 +719,33 @@ public sealed class MicroVariantMode : TrainingMode
         get
         {
             // Same queue rule as the flick drills: in a demo of a drill whose heads expire, the head closest to
-            // dying is the next one to clear.
-            if (G.Demo && v.Life > 0)
+            // dying among the heads the bullet can reach first is the next one to clear, with the per-acquisition
+            // time budget that keeps every remaining deadline feasible. A head hidden behind another head waits
+            // until its blocker has been shot, and the committed head is kept until it dies.
+            if (G.Demo && v.Life > 0 && t.Length > 0)
             {
-                int oldest = -1; float age = float.MinValue;
+                Span<Vector3> pos = stackalloc Vector3[t.Length];
+                Span<float> rad = stackalloc float[t.Length];
+                Span<float> rem = stackalloc float[t.Length];
                 for (int i = 0; i < t.Length; i++)
                 {
-                    float a = Now - t[i].SpawnTime;
-                    if (a > age) { age = a; oldest = i; }
+                    pos[i] = t[i].GlobalPosition; rad[i] = t[i].Radius;
+                    rem[i] = MathF.Max(0f, v.Life - (Now - t[i].SpawnTime));
                 }
-                if (oldest >= 0) return new AimFocus(ids[oldest], t[oldest].GlobalPosition, t[oldest].Radius);
+                int pick;
+                if (demoPickSlot >= 0 && demoPickId == ids[demoPickSlot]
+                    && VariantMath.Blocker(G.View.Eye, pos, rad, demoPickSlot) < 0)
+                    pick = demoPickSlot;
+                else
+                {
+                    pick = VariantMath.PickExpiring(G.View.Eye, pos, rad, rem, out _);
+                    if (pick >= 0) { demoPickSlot = pick; demoPickId = ids[pick]; }
+                }
+                if (pick >= 0)
+                {
+                    float budget = MathF.Max(0.02f, VariantMath.BudgetFor(rem, pick));
+                    return new AimFocus(ids[pick], pos[pick], rad[pick], budget);
+                }
             }
             int best = -1; float bestA = float.MaxValue;
             for (int i = 0; i < t.Length; i++)
@@ -599,7 +761,8 @@ public sealed class MicroVariantMode : TrainingMode
     {
         v = v.At(Tier);
         int n = Math.Clamp(v.Count, 1, 3);
-        t = new Target[n]; ids = new int[n]; drift = new float[n]; home = new Vector3[n];
+        t = new Target[n]; ids = new int[n]; drift = new float[n]; vertical = new float[n]; home = new Vector3[n];
+        demoPickSlot = -1; demoPickId = 0;
         for (int i = 0; i < n; i++) { t[i] = G.SpawnTarget(v.Radius); Place(i, i == 0 ? 0f : 2f, 2f, first: true); }
     }
 
@@ -612,8 +775,30 @@ public sealed class MicroVariantMode : TrainingMode
         t[i].Position = home[i] = G.View.Eye + PlayerView.Dir(y, p) * d;
         t[i].SpawnTime = Now;
         drift[i] = v.Drift > 0 ? (Rng.Next(2) == 0 ? -1 : 1) * v.Drift : 0f;
+        vertical[i] = v.VerticalDrift;
         ids[i] = nextId++;
         if (!first) Event("target_spawn", ids[i], AngleFromCrosshair(t[i].Position));
+    }
+
+    /// <summary>Angular gap from a candidate head to its nearest live neighbour, after accounting for both hitboxes.</summary>
+    float PlacementClearance(int slot, Vector3 candidate)
+    {
+        float nearest = float.MaxValue;
+        Vector3 eye = G.View.Eye;
+        Vector3 direction = (candidate - eye).Normalized();
+        float candidateDistance = eye.DistanceTo(candidate);
+        float candidateRadius = MathF.Atan2(t[slot].Radius, candidateDistance);
+        for (int j = 0; j < t.Length; j++)
+        {
+            if (j == slot || ids[j] == 0 || Now - t[j].SpawnTime >= v.Life) continue;
+            Vector3 other = t[j].GlobalPosition;
+            float otherDistance = eye.DistanceTo(other);
+            float otherRadius = MathF.Atan2(t[j].Radius, otherDistance);
+            float gap = direction.AngleTo((other - eye).Normalized()) - candidateRadius - otherRadius
+                - Mathf.DegToRad(0.12f);
+            nearest = MathF.Min(nearest, gap);
+        }
+        return nearest == float.MaxValue ? float.MaxValue : nearest;
     }
 
     /// <summary>The next head: a step of OffMin–OffMax degrees from the last, in the pattern's direction, kept inside a
@@ -669,16 +854,27 @@ public sealed class MicroVariantMode : TrainingMode
         }
     }
 
+    Vector3 DriftOffset(int i, float age) => new(drift[i] * 0.6f * Mathf.Sin(age * 2.6f),
+        (v.Pattern == AimPattern.Horizontal ? 0f : vertical[i]) * (Mathf.Sin(age * 3.1f + i) - Mathf.Sin(i)), 0);
+
     public override void Update(float dt)
     {
         for (int i = 0; i < t.Length; i++)
         {
-            if (drift[i] != 0 || v.VerticalDrift != 0)
+            if (drift[i] != 0 || vertical[i] != 0)
             {
                 float age = Now - t[i].SpawnTime;
-                var p = home[i] + new Vector3(drift[i] * 0.6f * Mathf.Sin(age * 2.6f),
-                    (v.Pattern == AimPattern.Horizontal ? 0f : v.VerticalDrift) * (Mathf.Sin(age * 3.1f + i) - Mathf.Sin(i)), 0);
+                var p = home[i] + DriftOffset(i, age);
                 p.Y = Math.Max(v.Radius + 0.03f, p.Y);
+                if (G.Demo && v.Life > 0f && PlacementClearance(i, p) < 0f)
+                {
+                    // Reverse smoothly before one expiring head eclipses another: re-anchor the sinusoid at the
+                    // current position so the preview shows a direction change, never a jump or a frozen target.
+                    Vector3 current = t[i].Position;
+                    drift[i] = -drift[i]; vertical[i] = -vertical[i];
+                    home[i] = current - DriftOffset(i, age);
+                    p = current;
+                }
                 t[i].Position = p;
             }
             if (v.Life > 0 && Now - t[i].SpawnTime > v.Life)

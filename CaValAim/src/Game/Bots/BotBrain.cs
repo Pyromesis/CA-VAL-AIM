@@ -19,6 +19,9 @@ public sealed class BotBrain
     readonly Random rng;
     readonly WeaponDef weapon = Weapons.Vandal;
 
+    /// <summary>Demo corner duels: engage on the same head contact the preview player can answer, not an earlier shoulder.</summary>
+    public bool HeadOnlySight;
+
     /// <summary>Direction the bot is holding / pre-aiming (normalized).</summary>
     public Vector3 HeldDir;
     public float HalfFovDeg = 70f;
@@ -139,6 +142,7 @@ public sealed class BotBrain
         // head is just outside it. Testing only the head's angle hid legal shoulder/chest contacts.
         headVisible = InFov(g.View.Eye) && g.LineOfSight(eye, g.View.Eye);
         if (headVisible) { visiblePoint = g.View.Eye; return true; }
+        if (HeadOnlySight) return false;
         foreach (var p in Exposure(g.View).Skip(1).Take(ShoulderSight ? 3 : 1)) // chest, then shoulders
             if (InFov(p) && g.LineOfSight(eye, p)) { visiblePoint = p; return true; }
         return false;
