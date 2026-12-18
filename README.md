@@ -20,7 +20,7 @@
 
 <p align="center"><sub><a href="#download">Download</a> · <a href="#screenshots">Screenshots</a> · <a href="#drills">Drills</a> · <a href="#sensitivity-and-warm-up">Sensitivity</a> · <a href="#aim-coach">Aim coach</a> · <a href="#building-from-source">Build</a> · <a href="CHANGELOG.es.md">Cambios en español</a></sub></p>
 
-<img src="docs/screenshots/15-gridshot-v2.11.png" alt="Gridshot in v2.11.0, with the redesigned first-person viewmodel and HUD" width="100%">
+<img src="docs/screenshots/18-flicks-4k.jpg" alt="Head Flicks gameplay at 4K on Ultra quality (night mood): white target ball, score/timer HUD and the optional FPS + ms readout" width="100%">
 
 | **413 drills** | **13 maps** | **29 agents** | **8 skills** |
 |:---:|:---:|:---:|:---:|
@@ -82,16 +82,20 @@ The product is **CA-VAL-AIM** everywhere: window, menu, installer, shortcuts, ex
 
 ## Screenshots
 
-Select English or Spanish in Settings. The Gridshot and results captures show v2.11.0 in Spanish at 1600×900. The library search and favorites captures show v2.9.0, and the reaction captures show v2.8.0. See the [screenshot gallery](docs/screenshots).
+Select English or Spanish in Settings. The new captures are 3840×2160 (4K) on Ultra quality; gameplay shots use the night lighting mood with white targets. A few older captures are kept below. See the [screenshot gallery](docs/screenshots).
 
 | | |
 |---|---|
-| <img src="docs/screenshots/16-countdown-v2.11.png" alt="Gridshot countdown above a clear crosshair and compact status indicators" width="100%"> **Countdown and HUD:** drill instructions above the crosshair, with health, shield and ammo in the lower corners. | <img src="docs/screenshots/17-results-v2.11.png" alt="Full-screen results with score, rank, accuracy, practice points and coaching advice" width="100%"> **Full-screen results:** your metrics, coach review and replay actions in one view. |
+| <img src="docs/screenshots/19-countdown-4k.jpg" alt="Drill countdown over the range at night, instructions above a clear crosshair" width="100%"> **Countdown and HUD:** drill instructions above the crosshair, with health and shield in the lower corners and the optional FPS + ms readout up top. | <img src="docs/screenshots/24-results-4k.jpg" alt="Full-screen results with score, rank, accuracy, practice points and coaching advice" width="100%"> **Full-screen results:** your metrics, coach review and replay actions in one view. |
 | <img src="docs/screenshots/13-library-search.png" alt="Search drills by name and description" width="100%"> **Library search:** filter drills as you type and star the ones you want to keep. | <img src="docs/screenshots/14-favorites.png" alt="Favorite drills, routines and playlists together" width="100%"> **Favorites:** saved tasks, routines and playlists together, with search. |
-| <img src="docs/screenshots/03-menu-coach.jpg" alt="Aim coach" width="100%"> **Aim coach:** your estimated rank, the problems holding you back and the drill that fixes each one. | <img src="docs/screenshots/07-play-by-play.jpg" alt="Play-by-play review" width="100%"> **Play-by-play:** every engagement graded on its own, with WATCH and PRACTISE. |
+| <img src="docs/screenshots/28-coach-4k.jpg" alt="Aim coach at 4K" width="100%"> **Aim coach:** your estimated rank, the problems holding you back and the drill that fixes each one. | <img src="docs/screenshots/07-play-by-play.jpg" alt="Play-by-play review" width="100%"> **Play-by-play:** every engagement graded on its own, with WATCH and PRACTISE. |
 | <img src="docs/screenshots/08-rewind.jpg" alt="Rewind" width="100%"> **Rewind:** the exact moment in 3D, with the crosshair path and the shot that followed. | <img src="docs/screenshots/06-menu-lockin.jpg" alt="Lock-In warm-up" width="100%"> **Lock-In:** the guided warm-up that checks your setup before the first match. |
-| <img src="docs/screenshots/11-reaction-rules.jpg" alt="Reaction minigame with an alternating even-number or diamond rule" width="100%"> **Reaction without aiming:** read the current rule and respond or hold. | <img src="docs/screenshots/12-reaction-aim.jpg" alt="Aim reaction game: locate the dotted target among distractors" width="100%"> **Reaction with aiming:** find, acquire and confirm the target. |
-| <img src="docs/screenshots/10-juego-haven.jpg" alt="Site Clear on Haven" width="100%"> **Site Clear · Haven:** real angles, real cover and bots that hold them. | <img src="docs/screenshots/09-ventana-actualizacion.jpg" alt="Update window" width="100%"> **Update window:** UPDATE NOW, or KEEP PLAYING while it downloads in the background. |
+| <img src="docs/screenshots/29-reaction-rules-4k.jpg" alt="Reaction minigame at 4K with an alternating even-number or diamond rule" width="100%"> **Reaction without aiming:** read the current rule and respond or hold. | <img src="docs/screenshots/30-reaction-aim-4k.jpg" alt="Aim reaction game at 4K: locate the dotted target among distractors" width="100%"> **Reaction with aiming:** find, acquire and confirm the target. |
+| <img src="docs/screenshots/20-gridshot-4k.jpg" alt="Gridshot at 4K: three white balls lit by lamps at night" width="100%"> **Gridshot:** chain clicks across several heads at once. | <img src="docs/screenshots/21-tracking-4k.jpg" alt="Fast tracking at 4K: following a white ball strafing across the lane" width="100%"> **Tracking:** hold the crosshair on a moving target while it changes direction. |
+| <img src="docs/screenshots/22-micro-4k.jpg" alt="Micro-adjustment drill at 4K: tiny corrections between white balls" width="100%"> **Micro-adjustments:** the smallest corrections, one clean click each. | <img src="docs/screenshots/23-peekduel-4k.jpg" alt="Peek duel at 4K: swinging a corner into a bot holding the angle" width="100%"> **Peek duels:** swing, stop, shoot first, get back behind cover. |
+| <img src="docs/screenshots/31-chimp-test-4k.jpg" alt="Chimp test at 4K: numbered tiles hidden, clicking them in memorised order" width="100%"> **Chimp test:** the numbers hide — click the tiles in ascending order from memory. | <img src="docs/screenshots/32-number-table-4k.jpg" alt="Number table at 4K: searching numbers in ascending order on a shuffled grid" width="100%"> **Number table:** hunt the numbers 1, 2, 3… in order against the clock. |
+| <img src="docs/screenshots/25-haven-4k.jpg" alt="Site Clear on Haven at 4K" width="100%"> **Site Clear · Haven:** real angles, real cover and bots that hold them. | <img src="docs/screenshots/26-bind-4k.jpg" alt="Site Clear on Bind at 4K" width="100%"> **Site Clear · Bind:** clear long angles before they clear you. |
+| <img src="docs/screenshots/27-menu-4k.jpg" alt="Main menu at 4K" width="100%"> **Main menu:** every drill, routine and finder in one library. | <img src="docs/screenshots/09-ventana-actualizacion.jpg" alt="Update window" width="100%"> **Update window:** UPDATE NOW, or KEEP PLAYING while it downloads in the background. |
 
 ## What it copies from VALORANT
 
