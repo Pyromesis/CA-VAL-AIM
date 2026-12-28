@@ -2,6 +2,12 @@
 
 ## [Sin publicar]
 
+## [2.22.0] - 2026-12-27
+
+### Añadido
+
+- **Armas de VALORANT opcionales (Opciones → Ejercicios → «Armas de VALORANT», activadas por defecto)**: si las desactivas, todos los ejercicios se juegan sin arma, como un entrenador de mira normal: sin modelo de arma en mano, y las balas van al 100 % donde apunta la mira (sin dispersión, retroceso, zoom, error de movimiento/aterrizaje ni recargas). El daño sigue siendo tipo rifle, así que los disparos necesarios para matar en cada ejercicio no cambian. Con la opción activada el arsenal de VALORANT se queda tal cual, incluido el selector global de arma y los huecos de arma 1/2/3.
+
 ## [2.21.6] - 2026-12-18
 
 ### Añadido

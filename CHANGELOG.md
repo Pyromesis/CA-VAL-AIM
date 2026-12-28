@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [2.22.0] - 2026-12-27
+
+### Added
+
+- **Optional VALORANT weapons (Settings → Drills → "VALORANT weapons", on by default)**: turn them OFF and every drill plays weaponless, like a plain aim trainer — no gun model in hand, and bullets go 100% where the crosshair points (no spread, recoil, zoom, movement/landing error or reloads). Damage stays rifle-like, so each drill's shots-to-kill don't change. ON keeps the VALORANT arsenal exactly as before, including the global weapon picker and the 1/2/3 weapon slots.
+
 ## [2.21.6] - 2026-12-18
 
 ### Added
