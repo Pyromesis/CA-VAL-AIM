@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [2.22.1] - 2026-12-27
+
+### Changed
+
+- **The menu/pause weapon selector now answers Sí/No**: "No" plays weaponless (bullets 100% where the crosshair points, like a plain aim trainer); "Sí" plays with the VALORANT weapons — the drill's own gun ("Sí" with each drill's own weapon underneath) or any gun from the arsenal, cycled with the arrows or picked in the full picker. Turning weapons off keeps your gun pick, and stepping back to "Sí" restores it.
+
 ## [2.22.0] - 2026-12-27
 
 ### Added

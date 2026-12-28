@@ -2,6 +2,12 @@
 
 ## [Sin publicar]
 
+## [2.22.1] - 2026-12-27
+
+### Cambiado
+
+- **El selector de arma del menú y la pausa ahora responde Sí/No**: «No» se juega sin arma (balas al 100 % donde apunta la mira, como un entrenador de mira normal); «Sí» se juega con las armas de VALORANT: el arma propia de cada ejercicio («Sí» con «cada ejercicio su arma» debajo) o cualquier arma del arsenal, cambiando con las flechas o en el selector completo. Apagar las armas conserva tu elección de arma, y al volver a «Sí» con las flechas se restaura.
+
 ## [2.22.0] - 2026-12-27
 
 ### Añadido
