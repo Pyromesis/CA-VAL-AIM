@@ -251,8 +251,10 @@ public partial class MMapTile : MButtonBase
 }
 
 /// <summary>
-/// The weapon choice shared by the main menu and the pause overlay: ‹ NAME › (DRILL DEFAULT = each drill's own gun), the
-/// class under it, and a click opens the full arsenal. The pick is global: every drill can be played with every gun.
+/// The weapon choice shared by the main menu and the pause overlay: ‹ NAME › cycling No (no weapon: bullets 100% on
+/// the crosshair), Sí (VALORANT weapons: DRILL DEFAULT = each drill's own gun, then every gun in the arsenal), the
+/// class under it, and a click opens the full arsenal. The pick is global: every drill can be played with every gun,
+/// or with no gun at all when the answer is No.
 /// </summary>
 public partial class MWeaponSelector : HBoxContainer
 {
@@ -268,17 +270,18 @@ public partial class MWeaponSelector : HBoxContainer
         this.host = host;
         this.k = k;
         AddThemeConstantOverride("separation", (int)(12 * k));
-        var prev = new MLink { K = k, Label = "‹", Font = UiTheme.Light, Px = 24, TooltipText = "Previous weapon" };
+        var prev = new MLink { K = k, Label = "‹", Font = UiTheme.Light, Px = 24, TooltipText = Loc.Spanish ? "Opción anterior" : "Previous option" };
         prev.Pressed += () => Step(-1);
-        name = new MWeaponName { K = k, CustomMinimumSize = new Vector2(210 * k, 42 * k), TooltipText = "Weapon for every drill · click for the full arsenal" };
+        name = new MWeaponName { K = k, CustomMinimumSize = new Vector2(210 * k, 42 * k), TooltipText = Loc.Spanish ? "Armas de VALORANT, sí o no · clic para abrir el arsenal" : "VALORANT weapons, yes or no · click for the full arsenal" };
         name.Pressed += () => { if (IsOpen) Close(); else Open(); };
-        var next = new MLink { K = k, Label = "›", Font = UiTheme.Light, Px = 24, TooltipText = "Next weapon" };
+        var next = new MLink { K = k, Label = "›", Font = UiTheme.Light, Px = 24, TooltipText = Loc.Spanish ? "Opción siguiente" : "Next option" };
         next.Pressed += () => Step(1);
         AddChild(prev); AddChild(name); AddChild(next);
     }
 
-    static int Count => Weapons.AllPlayable.Length + 1; // + DRILL DEFAULT at index 0
-    static int Current => Math.Clamp(Main.I.Settings.WeaponOverride + 1, 0, Count - 1);
+    static int Count => Weapons.AllPlayable.Length + 2; // No (no weapon) at 0, DRILL DEFAULT at 1, then every gun
+    static int Current => !Main.I.Settings.ValorantWeapons ? 0
+        : Math.Clamp(Main.I.Settings.WeaponOverride + 2, 1, Count - 1);
 
     public override void _Ready()
     {
@@ -290,12 +293,19 @@ public partial class MWeaponSelector : HBoxContainer
     void Step(int dir)
     {
         int i = (Current + dir + Count) % Count;
-        Select(i - 1);
+        // Position 0 = No weapon (-2), 1 = VALORANT weapons at the drill default (-1), then every gun. Stepping from
+        // No back to Sí restores the gun that was picked before (it is kept untouched while weapons are off).
+        Select(i == 1 && !Main.I.Settings.ValorantWeapons ? Main.I.Settings.WeaponOverride : i - 2);
     }
 
     public void Select(int pick)
     {
-        Main.I.Settings.WeaponOverride = Math.Clamp(pick, -1, Weapons.AllPlayable.Length - 1);
+        if (pick == -2) Main.I.Settings.ValorantWeapons = false; // No: weaponless trainer gun (the gun pick is kept for when VALORANT weapons come back on)
+        else
+        {
+            Main.I.Settings.ValorantWeapons = true;
+            Main.I.Settings.WeaponOverride = Math.Clamp(pick, -1, Weapons.AllPlayable.Length - 1);
+        }
         Main.I.Settings.Save();
         name.Bump();
         Changed?.Invoke();
@@ -304,7 +314,7 @@ public partial class MWeaponSelector : HBoxContainer
     public void Open()
     {
         if (IsOpen || !IsInsideTree()) return;
-        picker = new MWeaponPicker(k, Main.I.Settings.WeaponOverride, p => { Select(p); Close(); }, Close);
+        picker = new MWeaponPicker(k, Main.I.Settings.ValorantWeapons ? Main.I.Settings.WeaponOverride : -2, p => { Select(p); Close(); }, Close);
         host.AddChild(picker);
     }
 
@@ -317,7 +327,8 @@ public partial class MWeaponSelector : HBoxContainer
     public override void _ExitTree() => Close();
 }
 
-/// <summary>The selected weapon in light type with its class underneath (or DRILL DEFAULT); a change cross-fades.</summary>
+/// <summary>The weapon choice in light type: No (no weapon) or Sí (VALORANT weapons, with the gun or the drill default),
+/// the class underneath; a change cross-fades.</summary>
 public partial class MWeaponName : MButtonBase
 {
     float swap = 1f;
@@ -336,8 +347,23 @@ public partial class MWeaponName : MButtonBase
         float k = K, cy = Size.Y / 2, e = Gfx.EaseOutCubic(swap);
         int pick = Main.I.Settings.WeaponOverride;
         bool def = pick < 0 || pick >= Weapons.AllPlayable.Length;
-        string nm = def ? Loc.T("Drill default") : Weapons.AllPlayable[pick].Name;
-        string cls = def ? "each drill's own weapon" : Weapons.ClassName(Weapons.AllPlayable[pick].Class);
+        string nm, cls;
+        if (!Main.I.Settings.ValorantWeapons)
+        {
+            nm = "No";
+            cls = Loc.Spanish ? "sin arma · balas 100 % a la mira" : "no weapon · bullets 100% on the crosshair";
+        }
+        else if (def)
+        {
+            nm = Loc.Spanish ? "Sí" : "Yes";
+            cls = Loc.Spanish ? "Armas de VALORANT · cada ejercicio su arma" : "VALORANT weapons · each drill's own weapon";
+        }
+        else
+        {
+            nm = Weapons.AllPlayable[pick].Name;
+            string className = Loc.T(Weapons.ClassName(Weapons.AllPlayable[pick].Class));
+            cls = Loc.Spanish ? $"Armas de VALORANT · {className}" : $"VALORANT weapons · {className}";
+        }
         int fs = UiTheme.Fs(21, k), cs = UiTheme.Fs(10, k);
         DrawString(UiTheme.Light, new Vector2(0, cy + fs * 0.12f + (1 - e) * 6 * k), nm, HorizontalAlignment.Left, -1, fs,
             Mn.A(UiTheme.TextSoft.Lerp(UiTheme.Text, Hover), e));
@@ -374,7 +400,11 @@ public partial class MWeaponPicker : Control
         var grid = new GridContainer { Columns = cols, MouseFilter = MouseFilterEnum.Ignore };
         grid.AddThemeConstantOverride("h_separation", (int)(14 * k));
         grid.AddThemeConstantOverride("v_separation", (int)(10 * k));
-        var tile = new MWeaponTile(-1, Loc.T("Drill default"), Loc.T("each drill's own weapon")) { K = k, Selected = current < 0, Delay = 0.04f, CustomMinimumSize = new Vector2(tileW, tileH) };
+        var noTile = new MWeaponTile(-2, Loc.Spanish ? "No · sin arma" : "No · no weapon",
+            Loc.Spanish ? "balas 100 % a la mira · sin recargas" : "bullets 100% on the crosshair · no reloads") { K = k, Selected = current == -2, Delay = 0.04f, CustomMinimumSize = new Vector2(tileW, tileH) };
+        noTile.Pressed += () => pick(-2);
+        grid.AddChild(noTile);
+        var tile = new MWeaponTile(-1, Loc.T("Drill default"), Loc.T("each drill's own weapon")) { K = k, Selected = current == -1, Delay = 0.05f, CustomMinimumSize = new Vector2(tileW, tileH) };
         tile.Pressed += () => pick(-1);
         grid.AddChild(tile);
         int i = 0;
@@ -391,7 +421,7 @@ public partial class MWeaponPicker : Control
         col.AddThemeConstantOverride("separation", (int)(18 * k));
         col.AddChild(new MText { K = k, Text = Loc.T("CHOOSE A WEAPON"), Font = UiTheme.HudWide, Px = 11.5f, Color = UiTheme.Faint, Delay = 0.02f, CustomMinimumSize = new Vector2(420 * k, 0) });
         col.AddChild(grid);
-        col.AddChild(new MText { K = k, Text = Loc.T("Every drill · every gun · Esc closes"), Font = UiTheme.Body, Px = 12, Color = UiTheme.Faint, Delay = 0.3f });
+        col.AddChild(new MText { K = k, Text = Loc.Spanish ? "Armas de VALORANT: sí o no · todos los ejercicios · Esc cierra" : "VALORANT weapons: yes or no · every drill · Esc closes", Font = UiTheme.Body, Px = 12, Color = UiTheme.Faint, Delay = 0.3f });
         center.AddChild(col);
         AddChild(center);
     }
