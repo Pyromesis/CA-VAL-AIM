@@ -397,7 +397,7 @@ public partial class ReplayStage : Node3D
         if (kind == vmKind && (vm != null || kind == WeaponKind.None)) return;
         vmKind = kind;
         if (vm != null) { vm.QueueFree(); vm = null; }
-        if (cam == null || kind == WeaponKind.None || !Rec.Header.Viewmodel || Weapons.Get(kind) == null) return;
+        if (cam == null || kind is WeaponKind.None or WeaponKind.Trainer || !Rec.Header.Viewmodel || Weapons.Get(kind) == null) return; // the weaponless trainer gun has no model to replay
         vm = Viewmodel.Create(kind, Rec.Header.LeftHanded);
         cam.AddChild(vm);
     }

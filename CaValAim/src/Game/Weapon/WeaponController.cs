@@ -172,7 +172,7 @@ public sealed class WeaponController
 
     float CurrentError(Mover mover, bool movementMode)
     {
-        if (Precision) return 0f;
+        if (Precision || Def.Kind == WeaponKind.Trainer) return 0f; // weaponless trainer: bullets go 100% where the crosshair points (no spread, movement or landing error)
         float err;
         if (Def.Sniper) err = Scoped ? 0f : Def.FirstShotHip;
         else

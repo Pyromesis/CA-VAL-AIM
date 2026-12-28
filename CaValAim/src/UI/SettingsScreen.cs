@@ -563,9 +563,16 @@ public partial class SettingsScreen : ScreenBase
         v.AddChild(Segmented(L("Calentamiento libre", "Unscored warm-up"), new[] { "OFF", "ON" },
             () => St.UnscoredWarmup ? 1 : 0, i => St.UnscoredWarmup = i == 1,
             note: () => L("Los ejercicios libres se inician sin coach, puntos ni búsqueda de sensibilidad.", "Free practice starts with the coach, points and sensitivity search paused.")));
+        v.AddChild(Segmented(L("Armas de VALORANT", "VALORANT weapons"), new[] { "OFF", "ON" }, () => St.ValorantWeapons ? 1 : 0,
+            i => St.ValorantWeapons = i == 1,
+            note: () => St.ValorantWeapons
+                ? L("Cada ejercicio equipa su arma de VALORANT · se aplica en el próximo ejercicio.", "Every drill equips its VALORANT gun · applies on next drill")
+                : L("Sin arma en mano: las balas van 100% donde apunta tu mira, sin dispersión, retroceso, zoom ni recargas, como un entrenador de mira normal · se aplica en el próximo ejercicio.", "No gun in hand: bullets go 100% where your crosshair points — no spread, recoil, zoom or reload, like a plain aim trainer · applies on next drill")));
         v.AddChild(Segmented("Primary rifle", new[] { "VANDAL", "PHANTOM" }, () => St.PrimaryRifle == 1 ? 1 : 0,
             i => St.PrimaryRifle = i,
-            note: () => "Used by every drill that accepts a rifle; Vandal Spray and Phantom Spray keep their own"));
+            note: () => St.ValorantWeapons
+                ? "Used by every drill that accepts a rifle; Vandal Spray and Phantom Spray keep their own"
+                : "Ignored while VALORANT weapons are OFF (every drill uses the weaponless trainer gun)"));
         v.AddChild(Selector("Ammo",
             () => St.AmmoMode switch { -1 => "Drill default", 0 => "Real magazines", _ => "Infinite" },
             d => St.AmmoMode = Wrap(St.AmmoMode + d, -1, 1),
@@ -575,7 +582,6 @@ public partial class SettingsScreen : ScreenBase
                 0 => "Magazines and reserve run out",
                 _ => "No reloading, unlimited reserve",
             }));
-
         v.AddChild(Spacer(0, 6 * k));
         v.AddChild(new SectionLabel { Text = "GAMEPLAY", K = k });
         v.AddChild(Selector("Difficulty tier", () => { var t = Difficulty.Get(St.Tier); return $"{t.Name} · {t.Ranks}"; },

@@ -30,23 +30,26 @@ public abstract class TrainingMode
     /// <summary>True for drills that use a rifle and therefore follow the Vandal / Phantom choice in Settings.</summary>
     public virtual bool RifleSelectable => Weapon is WeaponKind.Vandal or WeaponKind.Phantom;
 
+    /// <summary>VALORANT weapons on (the default): true unless the player turned them off in Settings.</summary>
+    static bool ValorantWeaponsOn => Main.I?.Settings.ValorantWeapons != false;
+
     /// <summary>True when 1 / 2 / 3 switch between the big weapon, the sidearm and the knife during the run.</summary>
     public virtual bool WeaponSlots => true;
 
     /// <summary>The weapon this run really uses: a global weapon picked in the menu / pause menu, otherwise the drill's
-    /// own weapon or (for rifle drills) the player's primary rifle.</summary>
+    /// own weapon or (for rifle drills) the player's primary rifle — or the weaponless trainer gun when VALORANT
+    /// weapons are off (drills with no gun stay gun-less).</summary>
     public WeaponKind SelectedWeapon
     {
         get
         {
-            if (Weapon == WeaponKind.None || !WeaponSlots) return Weapon;
-            if (Main.I is { } app)
-            {
-                int pick = app.Settings.WeaponOverride;
-                if (pick >= 0 && pick < Weapons.AllPlayable.Length) return Weapons.AllPlayable[pick].Kind;
-            }
-            if (!RifleSelectable) return Weapon;
-            return Main.I is { } app2 ? app2.PrimaryRifle : WeaponKind.Vandal;
+            WeaponKind chosen;
+            if (Weapon == WeaponKind.None || !WeaponSlots) chosen = Weapon;
+            else if (Main.I is { } app && app.Settings.WeaponOverride is var pick && pick >= 0 && pick < Weapons.AllPlayable.Length)
+                chosen = Weapons.AllPlayable[pick].Kind;
+            else if (!RifleSelectable) chosen = Weapon;
+            else chosen = Main.I is { } app2 ? app2.PrimaryRifle : WeaponKind.Vandal;
+            return Weapons.TrainerOr(chosen, ValorantWeaponsOn);
         }
     }
 
@@ -65,9 +68,10 @@ public abstract class TrainingMode
     public bool ForcedRecoil => SimulatesMatch;
 
     /// <summary>0 = real magazines/reserve, 1 = infinite. Drill default unless the player overrode it; match
-    /// simulations ignore the override.</summary>
-    public bool EffectiveInfiniteAmmo => ForcedRealAmmo ? false : AmmoOverride switch { 1 => true, 0 => false, _ => InfiniteAmmo };
-    public bool EffectiveInfiniteReserve => ForcedRealAmmo ? true : AmmoOverride switch { 1 => true, 0 => false, _ => InfiniteReserve };
+    /// simulations ignore the override. The weaponless trainer gun always has infinite ammo (a plain aim trainer
+    /// never reloads), even in match simulations.</summary>
+    public bool EffectiveInfiniteAmmo => SelectedWeapon == WeaponKind.Trainer || (ForcedRealAmmo ? false : AmmoOverride switch { 1 => true, 0 => false, _ => InfiniteAmmo });
+    public bool EffectiveInfiniteReserve => SelectedWeapon == WeaponKind.Trainer || (ForcedRealAmmo ? true : AmmoOverride switch { 1 => true, 0 => false, _ => InfiniteReserve });
 
     static int AmmoOverride => Main.I is { } app ? app.Settings.AmmoMode : -1;
     /// <summary>A tier this drill always plays at, whatever the menu's tier (Deathmatch with a chosen bot difficulty).

@@ -48,7 +48,7 @@ public partial class GameSession
             Precision = Demo, // the preview shows the optimal line: no random error cone, same recoil pattern
         } : null;
         Mover.Hold(def); // the gun sets the run / walk / crouch / aimed speeds and the accuracy deadzone
-        if (def != null && !Mode.Is2D && Main.I.Settings.ViewModel)
+        if (def != null && def.Kind != WeaponKind.Trainer && !Mode.Is2D && Main.I.Settings.ViewModel) // the weaponless trainer gun has no model in hand
         {
             AttachViewmodel(def);
             Gun!.Fired += () => viewmodel?.OnFire();
@@ -79,6 +79,7 @@ public partial class GameSession
 
     public void SwitchWeapon(WeaponKind kind)
     {
+        kind = Weapons.TrainerOr(kind, Main.I.Settings.ValorantWeapons); // VALORANT weapons off: every switch lands on the weaponless trainer
         var def = Weapons.Get(kind);
         if (def == weaponDef || Mode.Is2D || cam == null || !IsInstanceValid(cam)) return;
         Equip(def);

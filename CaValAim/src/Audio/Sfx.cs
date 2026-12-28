@@ -227,6 +227,12 @@ public partial class Sfx : Node
             return t => Sat(1.8f * (sw.Next(t) * Env(t, 0.001f, 0.18f) * 0.9f + hp.HP(N()) * Env(t, 0.0005f, 0.025f) * 0.7f
                 + lp.LP(N()) * (1 + 0.3f * Sin(7, t)) * Env(t, 0.01f, 0.4f) * 0.3f)) * 0.75f;
         });
+        // Weaponless trainer gun (VALORANT weapons off): a short dry click-zap instead of a gunshot.
+        Add("trainer", 0.08f, 4, () =>
+        {
+            var hp = new OnePole(3000);
+            return t => Sat(1.2f * (hp.HP(N()) * Env(t, 0, 0.01f) * 0.5f + Sin(1800, t) * Env(t, 0, 0.02f) * 0.3f)) * 0.5f;
+        });
         Add("bolt", 0.2f, 2, () =>
         {
             var a = new BP(2500, 3); var b = new BP(700, 2);

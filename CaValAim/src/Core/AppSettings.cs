@@ -34,6 +34,7 @@ public sealed class AppSettings
     public string TrainingGame = "valorant"; // training intent: valorant, cs2, apex, overwatch2, fortnite, cod, rainbow6, other
     public bool UseValorantConfig = true; // false = standard app defaults; VALORANT files are always read-only
     public int PrimaryRifle;           // rifle drills: 0 = Vandal, 1 = Phantom
+    public bool ValorantWeapons = true; // false = weaponless trainer gun in every drill (no model, bullets 100% on the crosshair; see Weapons.Trainer)
     public int WeaponOverride = -1;    // every drill with any weapon: -1 = the drill's own, else an index into Weapons.AllPlayable
     public bool ProgressiveDifficulty; // after each scored run, move the tier up on a strong run and down on a poor one
     public int AmmoMode = -1;          // -1 = the drill's default, 0 = real magazines/reserve, 1 = infinite

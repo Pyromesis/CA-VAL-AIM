@@ -7,7 +7,7 @@ namespace CaValAim.Core;
 public enum WeaponKind
 {
     None, Vandal, Phantom, Sheriff, Operator, Headhunter, TourDeForce,
-    Classic, Shorty, Frenzy, Ghost, Bandit, Stinger, Spectre, Bucky, Judge, Bulldog, Guardian, Warden, Marshal, Outlaw, Ares, Odin, Knife,
+    Classic, Shorty, Frenzy, Ghost, Bandit, Stinger, Spectre, Bucky, Judge, Bulldog, Guardian, Warden, Marshal, Outlaw, Ares, Odin, Knife, Trainer,
 }
 
 /// <summary>VALORANT's shop categories (plus the knife).</summary>
@@ -158,13 +158,35 @@ public static class Weapons
         RunErr: 15f, WalkErr: 10f, CrouchWalkErr: 7.5f, AirErr: 15f, RunSpeed: 5.13f,
         DamageHead: new[] { 255f }, DamageBody: new[] { 150f }, DamageLegs: new[] { 127.5f }, DamageRangeEnd: new[] { 999f }) { Class = WeaponClass.Sniper };
 
+    /// <summary>
+    /// The weaponless trainer gun (Settings → VALORANT weapons OFF): no viewmodel, no zoom, no recoil, spread or
+    /// movement/landing error — every bullet leaves exactly along the crosshair, like a plain aim trainer. Damage
+    /// stays rifle-like (160 head / 40 body / 34 legs, no falloff) so each drill's shots-to-kill don't change, and
+    /// TrainingMode forces infinite ammo for it, so there are no reloads. RunSpeed matches a rifle so movement
+    /// drills keep their timings. Appended last so saved replays keep their weapon numbers; not part of the arsenal
+    /// picker (<see cref="AllPlayable"/>).
+    /// </summary>
+    public static readonly WeaponDef Trainer = new(
+        WeaponKind.Trainer, "Trainer", Auto: true, Rps: 10f, AdsRpsMul: 1f, Mag: 999, Reserve: 999, Reload: 0.5f, Equip: 0f,
+        FirstShotHip: 0f, FirstShotAds: 0f, MaxSpread: 0f,
+        RecoveryTime: 0.4f, TapEfficiency: 1, ProtectedBullets: 999, YawSwitchTime: 0.6f, Zoom: 1f,
+        Pitch: new[] { 0f }, Yaw: new[] { 0f }, Spread: new[] { 0f }, HeatCap: 1,
+        RunErr: 0f, WalkErr: 0f, CrouchWalkErr: 0f, AirErr: 0f, RunSpeed: 5.4f,
+        DamageHead: new[] { 160f }, DamageBody: new[] { 40f }, DamageLegs: new[] { 34f }, DamageRangeEnd: new[] { 999f });
+
     public static WeaponDef? Get(WeaponKind k) => k switch
     {
         WeaponKind.Vandal => Vandal, WeaponKind.Phantom => Phantom, WeaponKind.Sheriff => Sheriff,
         WeaponKind.Operator => Operator, WeaponKind.Headhunter => Headhunter, WeaponKind.TourDeForce => TourDeForce,
+        WeaponKind.Trainer => Trainer,
         WeaponKind.None => null,
         _ => Array.Find(Arsenal, w => w.Kind == k),
     };
+
+    /// <summary>The gun a drill really holds, with VALORANT weapons turned off: the weaponless trainer instead.
+    /// Gun-less drills (None) stay gun-less.</summary>
+    public static WeaponKind TrainerOr(WeaponKind k, bool valorantWeapons) =>
+        !valorantWeapons && k != WeaponKind.None ? WeaponKind.Trainer : k;
 
     /// <summary>The base gun a kind plays like (see <see cref="WeaponDef.Family"/>): its viewmodel pose, scope rules and
     /// hand animations. Sidearms and the knife hold like the Sheriff, snipers like the Operator, the rest like the Vandal.</summary>
@@ -189,6 +211,7 @@ public static class Weapons
         WeaponKind.Phantom or WeaponKind.Spectre or WeaponKind.Stinger or WeaponKind.Ghost => "phantom",
         WeaponKind.Operator or WeaponKind.Marshal or WeaponKind.Outlaw or WeaponKind.TourDeForce => "operator",
         WeaponKind.Sheriff or WeaponKind.Headhunter or WeaponKind.Classic or WeaponKind.Frenzy or WeaponKind.Bandit or WeaponKind.Shorty => "sheriff",
+        WeaponKind.Trainer => "trainer",
         _ => "vandal",
     };
 
